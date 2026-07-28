@@ -1,6 +1,6 @@
 # Project State
 
-**Last updated:** 2026-07-28  **Commit:** 145334a (Phase 0 still uncommitted)  **Days to feature freeze (Aug 27):** 30  **Days to deadline (Aug 31):** 34
+**Last updated:** 2026-07-28  **Commit:** 60fc346  **Days to feature freeze (Aug 27):** 30  **Days to deadline (Aug 31):** 34
 
 ## Phase
 
@@ -34,7 +34,10 @@ Done so far:
 
 Remaining before handoff: nothing. The gate passes in full.
 
-Awaiting: Prince to test and authorise the commit.
+Committed as `60fc346` and pushed to `origin/chore/repo-foundation` on 2026-07-28, after
+Prince tested and authorised it. Not yet merged to `main`.
+
+Awaiting: a decision on how to get the branch onto `main`, and the first CI run.
 
 ## Working tree loss and restoration, 2026-07-28
 
@@ -78,15 +81,24 @@ Final state, all on Python 3.11.15 under WSL2:
   migration set
 - `pre-commit run --all-files` — hook environments install and execute
 
-Three caveats, stated so they are not mistaken for stronger results than they are:
+Re-run after the commit, once the files were tracked and the hooks could actually see them,
+this surfaced two defects that the earlier empty run had masked:
 
-- The pre-commit run reported "no files to check" for ruff, ruff-format, mypy, yaml and
-  toml. Those hooks only see git-tracked files, and Phase 0 is still uncommitted, so they
-  have not yet linted anything. Re-run after the first commit.
+- `backend/alembic/README` had no trailing newline; `end-of-file-fixer` corrected it.
+- **The `mypy` pre-commit hook was misconfigured and would have failed every commit.** It
+  ran `uv run --project backend mypy --strict backend/src/` from the repository root. mypy
+  discovers its configuration from the working directory, and the root has no
+  `pyproject.toml`, so the entire `[tool.mypy]` block was silently ignored — including the
+  `pyBKT` import override, `mypy_path`, and `packages`. The hook reported an
+  `import-untyped` error that the real gate does not. It now runs from `backend/`, which
+  mirrors the CI step exactly. All hooks pass.
+
+The lesson generalises: a hook that has never run against real files has not been tested.
+
+One caveat remains, stated so it is not mistaken for a stronger result than it is:
+
 - `alembic upgrade head` succeeded against zero migrations. It proves the connection and
   the `Settings` wiring, not that any migration applies.
-- The pre-commit run above was made against the earlier 3.12 environment. Re-running it
-  after the commit covers both caveats at once.
 
 ## ADR-0003 was factually wrong; corrected 2026-07-28
 
@@ -147,12 +159,14 @@ been produced and `evaluation/` does not exist yet; it arrives with Phase 9.
 - `docker-credential-desktop.exe` is not on PATH. Docker Desktop was installed through WinGet, which links only `docker.exe` and `dockerd.exe`, so `docker compose pull` fails with a credentials error until `%LOCALAPPDATA%\Programs\DockerDesktop\resources\bin` is prepended. Adding it to the user PATH permanently is a machine change, left for Prince.
 - CI pins `uv` 0.11.32; the WSL host has 0.11.33 and the Windows host 0.11.32. Harmless for a `--frozen` sync, but worth keeping aligned.
 - CI does not yet start Postgres. Add the service when Phase 1 introduces the first test that needs a database.
-- The GitHub Actions workflow has never executed; it runs on first push. It should pass now that the interpreter is pinned, but that is a prediction, not a measurement.
+- **The GitHub Actions workflow has still never executed.** Its triggers are `push` to `main` and `pull_request`, so pushing `chore/repo-foundation` fired neither. It needs a pull request, or a merge to `main`, before it runs for the first time. Until then, "CI passes" is a prediction and must not be stated as fact.
 - The interpreter is pinned to the 3.11 series, not to an exact patch. `uv` resolved 3.11.15 here. Add a `.python-version` if patch-level drift between machines ever matters for a result.
 - Slice import boundaries from ADR-0001 are conventions checked by review. If they start slipping, add `import-linter`. Not worth the setup cost with one slice.
 
 ## Next 3 actions
 
-1. Prince tests the branch and authorises the commit for Phase 0.
-2. Push, and confirm the GitHub Actions run is green — its first ever execution.
+1. Get `chore/repo-foundation` onto `main` — via a pull request, which is what makes CI run
+   for the first time. Confirm that run is green before merging.
+2. Re-run `pre-commit run --all-files` now that the files are tracked, since the earlier run
+   had nothing to lint.
 3. Open `feature/junyi-ingestion` for Phase 1 against the 2015 Chang et al. release.
