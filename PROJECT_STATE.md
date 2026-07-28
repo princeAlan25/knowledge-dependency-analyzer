@@ -1,47 +1,40 @@
 # Project State
 
-**Last updated:** 2026-07-28  **Commit:** 7b700a0 (`main` is 8303b4f)  **Days to feature freeze (Aug 27):** 30  **Days to deadline (Aug 31):** 34
+**Last updated:** 2026-07-28  **Commit:** `main` is 396a879  **Days to feature freeze (Aug 27):** 30  **Days to deadline (Aug 31):** 34
 
 ## Phase
 
-Phase 0 of 10 — repository foundation. Started four days ahead of the Aug 1 build window.
+Phase 0 of 10 complete and merged. Phase 1 not yet started. Four days ahead of the Aug 1
+build window.
 
 ## Complete
 
-- [x] Nothing merged to `main` yet. `main` holds the initial commit only.
+- [x] **Phase 0 — repository foundation.** Merged to `main` via PR #1 (`60fc346`) and PR #2
+      (`7b700a0`, `5fe6c3a`). Toolchain, quality gate, Postgres, Alembic, CI, charter,
+      ADR-0001 through 0003, README skeleton, and the `kda.features.mastery` backend guard
+      with its parameter-recovery suite. CI green on both merges.
 
 ## In flight
 
-Branch: `chore/repo-foundation`
-Goal: Phase 0 — toolchain, quality gate, database, CI, charter, ADRs, README skeleton.
+Branch: `chore/wsl-dev-environment`
+Goal: settle where the development environment lives, and make the pre-commit hooks
+actually fire.
 
 Done so far:
-- `uv` installed on both hosts; Python pinned via `requires-python` in `backend/pyproject.toml`
-- `backend/pyproject.toml` with exact-pinned runtime and dev dependencies; ruff, mypy strict, pytest, hypothesis, coverage configured
-- `CLAUDE.md` committed to the repository, so a fresh session has a contract to read
-- `.gitignore` extended for Python, virtualenvs, tool caches, and `data/`
-- `kda.platform.config.Settings` (pydantic-settings, `KDA_` prefix, `extra="forbid"`) and `kda.platform.database` (declarative `Base`, engine, session scope)
-- `kda.features.mastery` — backend detection, `verify_mastery_backend()`, three domain errors, 5 unit tests
-- `test_parameter_recovery.py` — behavioural regression test for the estimator, marked `requires_working_pybkt`
-- `docker-compose.yml` — Postgres 16 on host port 5433
-- Alembic initialised; `env.py` takes its URL from `Settings` rather than `alembic.ini`; no migrations yet (no models yet)
-- `.pre-commit-config.yaml`; `.github/workflows/ci.yml`
-- ADR-0001, ADR-0002, ADR-0003
-- README rewritten to the charter section 9 structure, honest about what does not exist
+- Working copy moved into the WSL filesystem at `~/knowledge-dependency-analyzer`; see the
+  measurements below and ADR-0004
+- Virtualenv back at the default `backend/.venv`, so `UV_PROJECT_ENVIRONMENT` is no longer
+  needed anywhere and the local commands match CI exactly
+- `git` identity and a credential helper configured inside WSL, delegating to Git Credential
+  Manager on the Windows side
+- `pre-commit install` run, and the hooks verified to *block* a bad commit, not merely to
+  pass when invoked by hand
+- `backend/alembic/versions/.gitkeep` added so the directory survives a fresh clone
+- ADR-0004 written; README setup instructions rewritten for the WSL workflow
 
-- Python pinned to 3.11 so the compiled `pyBKT` wheel resolves; ADR-0003 corrected and the
-  README's prerequisites rewritten to match
+Remaining: Prince to test, then commit.
 
-Remaining before handoff: nothing. The gate passes in full.
-
-Committed as `60fc346` and pushed on 2026-07-28 after Prince tested and authorised it. He
-opened and merged PR #1, so `main` is now `8303b4f`.
-
-A follow-up commit `7b700a0` fixes the pre-commit `mypy` hook (see below). It is pushed to
-`chore/repo-foundation` but landed after PR #1 merged, so **`main` does not have it yet** and
-still carries the broken hook. It needs a second pull request.
-
-Awaiting: Prince to merge `7b700a0` into `main`.
+Awaiting: Prince's review.
 
 ## Working tree loss and restoration, 2026-07-28
 
@@ -156,6 +149,26 @@ rewritten. Verified on the real project environment, not a throwaway:
 This is a toolchain check on simulated data, not an evaluation result. No Junyi number has
 been produced and `evaluation/` does not exist yet; it arrives with Phase 9.
 
+## Development environment, measured 2026-07-28
+
+The working copy now lives inside the WSL filesystem rather than on `/mnt/c`. Same commit,
+same machine, Python 3.11.15, steady state after a warm-up run:
+
+| | Source and venv on WSL fs | Source on `/mnt/c`, venv on WSL fs | Both on `/mnt/c` |
+|---|---|---|---|
+| `uv sync --frozen` | 6.9 s | ~15 s | 363 s |
+| `mypy --strict` cold | 54 s | 134 s | 274 s |
+| `mypy --strict` warm | 0.7–1.9 s | 16.9–46.5 s | 38 s |
+| `pytest` | 3.9 s | 6.5–7.3 s | 105 s |
+
+The warm `mypy` figure decides it — that command runs on every commit through the hook. The
+3.9 s `pytest` also matches the 3.62 s CI reports, so local behaviour now tracks the
+environment that produces the authoritative numbers. Full reasoning in ADR-0004.
+
+The pre-commit hooks are installed and were verified by deliberately introducing a type
+error: `mypy --strict` failed the hook and the commit was rejected, with `HEAD` unmoved.
+That is the check that matters, since the hooks had previously only ever been run by hand.
+
 ## Decisions taken
 
 - **Feature-sliced backend, not layer-first** — ADR-0001
@@ -166,22 +179,20 @@ been produced and `evaluation/` does not exist yet; it arrives with Phase 9.
 - **`numpy` pinned to 1.26.4.** The pyBKT manylinux wheels date from 2023 and were built against the NumPy 1.x ABI. Now partially validated: 1.26.4 works against the cp311 compiled wheel.
 - **mypy runs `--strict` but without `disallow_any_explicit` and `disallow_any_unimported`.** Both are beyond `--strict` and fight libraries that ship no stubs rather than catching real defects. The charter requires `mypy --strict`, which is met exactly.
 - **Postgres on host port 5433**, so a locally installed Postgres does not conflict.
+- **Working copy inside the WSL filesystem**, edited over VS Code Remote-WSL, with git run from WSL — ADR-0004. Decided with Prince on 2026-07-28 on the measurements above. Keeping it on `/mnt/c` and keeping a second Windows copy were both considered and rejected; the second especially, since two working copies is how the tree was clobbered earlier the same day.
 
 ## Open questions for Prince
 
 1. **Does a Junyi copy already exist locally, or should Phase 1 fetch it?** The release is
    settled (2015 Chang et al.); only the source is open. Ingestion will checksum whatever it
    is given either way.
-2. **Where should the development workflow live?** The split between a Windows editor and a
-   Linux runtime works but needs `UV_PROJECT_ENVIRONMENT` set by hand. See the debt entry
-   below; opening the folder through VS Code's Remote-WSL extension would remove the split.
 
 ## Known issues / debt
 
 - `pyBKT` 1.4.2 cannot be installed by `uv`: its sdist metadata declares version 1.4.1 while the filename claims 1.4.2, and it publishes no wheels at all. Pinned to 1.4.1.
-- The Linux virtualenv lives at `~/.venvs/kda` rather than `backend/.venv`, so a Windows venv and a WSL venv cannot overwrite each other at the same path and the environment stays off the slow `/mnt/c` mount. It has to be selected with `UV_PROJECT_ENVIRONMENT`, which the pre-commit `mypy` hook does not set. Settle this together with the interpreter question; running the whole workflow inside WSL through VS Code's Remote-WSL extension would remove the split entirely.
+- The checkout lives in the WSL virtual disk, which is less visible than a Windows folder and would be lost if the distribution were reset. `origin` is the backup, so push at the end of every working session rather than at the end of a phase.
 - `docker-credential-desktop.exe` is not on PATH. Docker Desktop was installed through WinGet, which links only `docker.exe` and `dockerd.exe`, so `docker compose pull` fails with a credentials error until `%LOCALAPPDATA%\Programs\DockerDesktop\resources\bin` is prepended. Adding it to the user PATH permanently is a machine change, left for Prince.
-- CI pins `uv` 0.11.32; the WSL host has 0.11.33 and the Windows host 0.11.32. Harmless for a `--frozen` sync, but worth keeping aligned.
+- CI pins `uv` 0.11.32; the WSL host has 0.11.33. Harmless for a `--frozen` sync, but worth keeping aligned.
 - CI does not yet start Postgres. Add the service when Phase 1 introduces the first test that needs a database.
 - The workflow's triggers are `push` to `main` and `pull_request`, so pushing a feature branch fires neither. CI first runs when the pull request is opened. Worth knowing before assuming a branch push has been checked.
 - The interpreter is pinned to the 3.11 series, not to an exact patch. `uv` resolved 3.11.15 here. Add a `.python-version` if patch-level drift between machines ever matters for a result.
@@ -189,8 +200,7 @@ been produced and `evaluation/` does not exist yet; it arrives with Phase 9.
 
 ## Next 3 actions
 
-1. Merge `7b700a0` into `main` so the pre-commit `mypy` hook is fixed there too.
-2. Run `pre-commit install` on any machine that will commit, so the hooks actually fire.
-   They are configured and passing but are not installed into `.git/hooks`, so nothing runs
-   them automatically today.
+1. Prince tests `chore/wsl-dev-environment`, then it is committed and merged.
+2. Point VS Code at the WSL checkout through the Remote-WSL extension, and confirm the
+   editor resolves `backend/.venv` as its interpreter.
 3. Open `feature/junyi-ingestion` for Phase 1 against the 2015 Chang et al. release.

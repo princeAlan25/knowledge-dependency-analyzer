@@ -63,14 +63,30 @@ response data ──► BKT fitting ──► per-component mastery posteriors
 
 ### Setup
 
-```bash
-docker compose up -d postgres
+The working copy lives **inside the WSL filesystem**, not under `/mnt/c`. Keeping it on the
+Windows mount makes `mypy` roughly twenty times slower and `uv sync` around fifty times
+slower; the measurements are in
+[ADR-0004](docs/adr/ADR-0004-development-environment.md). Clone it from a WSL shell:
 
-cd backend
-uv sync
-cp .env.example .env
-uv run alembic upgrade head
+```bash
+cd ~
+git clone https://github.com/princeAlan25/knowledge-dependency-analyzer.git
+cd knowledge-dependency-analyzer
+
+cp backend/.env.example backend/.env
+uv sync --project backend
+uv run --project backend pre-commit install
+
+docker compose up -d postgres
+uv run --project backend alembic upgrade head
 ```
+
+Edit it from Windows by opening that directory through VS Code's Remote-WSL extension, which
+runs the editor's language server inside Linux against the same interpreter the tests use.
+Opening the folder over the `\\wsl$` network path instead gives Windows tooling a Linux
+checkout and reintroduces the performance problem above.
+
+Run git from the WSL shell too, so the pre-commit hooks fire.
 
 ### Verify the installation
 
@@ -125,6 +141,7 @@ The reasoning, and the layer-first layout that was rejected, are recorded in
 | [0001](docs/adr/ADR-0001-feature-sliced-architecture.md) | Feature slices over technical layers |
 | [0002](docs/adr/ADR-0002-python-fastapi-single-process.md) | One Python process for API and mastery engine, rather than a Nest API with a Python sidecar |
 | [0003](docs/adr/ADR-0003-linux-runtime-for-pybkt.md) | Linux runtime, and a startup guard that refuses a broken pyBKT build |
+| [0004](docs/adr/ADR-0004-development-environment.md) | Working copy inside the WSL filesystem, edited over Remote-WSL |
 
 ## Features
 
