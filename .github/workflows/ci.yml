@@ -1,0 +1,35 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v5
+        with:
+          version: "0.11.32"
+          enable-cache: true
+
+      - run: uv sync --frozen
+
+      # pyBKT's compiled E-step ships as manylinux wheels for cp36-cp311 only; every other
+      # target resolves to a pure-Python fallback whose EM step never runs and whose fits
+      # are silently NaN. Both the interpreter version and the platform have to be right,
+      # so assert the compiled build here rather than let the parameter-recovery tests skip
+      # and read as a pass. See ADR-0003.
+      - name: Assert the compiled mastery backend is installed
+        run: uv run python -c "from kda.features.mastery import verify_mastery_backend; print(verify_mastery_backend())"
+
+      - run: uv run ruff check .
+      - run: uv run ruff format --check .
+      - run: uv run mypy --strict src/
+      - run: uv run pytest

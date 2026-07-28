@@ -1,0 +1,100 @@
+[project]
+name = "kda"
+version = "0.1.0"
+description = "Knowledge Dependency Analyzer - backward prerequisite tracing over a knowledge DAG"
+requires-python = "==3.11.*"
+
+# Versions are exact rather than ranged because evaluation results must be reproducible
+# from a clean checkout (see CLAUDE.md section 3). scikit-learn is held below 1.8:
+# pyBKT 1.4.1 probes sklearn metrics with plain Python lists at import time, which
+# 1.9.0 rejects. numpy is held on 1.x because the pyBKT manylinux wheels were built
+# against the 1.x ABI.
+#
+# 3.11 rather than 3.12 is a hard constraint, not a preference: pyBKT 1.4.1 publishes
+# compiled manylinux wheels for cp36 through cp311 only. On 3.12 the resolver falls back
+# to the pure-Python wheel, whose EM step silently yields a NaN prior. See ADR-0003.
+dependencies = [
+    "fastapi==0.115.6",
+    "uvicorn[standard]==0.34.0",
+    "sqlalchemy==2.0.36",
+    "alembic==1.14.0",
+    "psycopg[binary]==3.2.3",
+    "pydantic==2.10.4",
+    "pydantic-settings==2.7.0",
+    "structlog==24.4.0",
+    "networkx==3.4.2",
+    "numpy==1.26.4",
+    "pandas==2.2.3",
+    "scikit-learn==1.7.2",
+    "pyBKT==1.4.1",
+]
+
+[dependency-groups]
+dev = [
+    "ruff==0.8.6",
+    "mypy==1.14.1",
+    "pytest==8.3.4",
+    "pytest-cov==6.0.0",
+    "hypothesis==6.123.2",
+    "pre-commit==4.0.1",
+    "pandas-stubs==2.2.3.241126",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/kda"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+src = ["src"]
+
+[tool.ruff.lint]
+select = [
+    "E", "W",   # pycodestyle
+    "F",        # pyflakes
+    "I",        # isort
+    "N",        # pep8-naming
+    "UP",       # pyupgrade
+    "B",        # bugbear
+    "A",        # builtins shadowing
+    "C4",       # comprehensions
+    "SIM",      # simplify
+    "PTH",      # use pathlib
+    "RUF",
+    "ANN",      # missing annotations
+    "BLE",      # blind except
+    "T20",      # print found
+]
+
+[tool.ruff.lint.per-file-ignores]
+# Alembic generates these; they are reviewed as migrations, not as hand-written modules.
+"alembic/versions/*.py" = ["ANN", "E501", "I001"]
+
+[tool.mypy]
+python_version = "3.11"
+strict = true
+warn_unreachable = true
+show_error_codes = true
+mypy_path = "src"
+packages = ["kda"]
+
+# pyBKT ships no type information and no stubs exist for it. The estimator is used
+# only through the narrow surface in features/mastery, which is typed at its boundary.
+[[tool.mypy.overrides]]
+module = ["pyBKT.*"]
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+testpaths = ["src/kda"]
+python_files = ["test_*.py"]
+addopts = "-q --strict-markers"
+markers = [
+    "requires_working_pybkt: needs a pyBKT build whose EM step actually runs (Linux only)",
+]
+
+[tool.coverage.run]
+source = ["src/kda"]
