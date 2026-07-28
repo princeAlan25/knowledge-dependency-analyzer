@@ -1,6 +1,6 @@
 # Project State
 
-**Last updated:** 2026-07-28  **Commit:** 60fc346  **Days to feature freeze (Aug 27):** 30  **Days to deadline (Aug 31):** 34
+**Last updated:** 2026-07-28  **Commit:** 7b700a0 (`main` is 8303b4f)  **Days to feature freeze (Aug 27):** 30  **Days to deadline (Aug 31):** 34
 
 ## Phase
 
@@ -34,10 +34,14 @@ Done so far:
 
 Remaining before handoff: nothing. The gate passes in full.
 
-Committed as `60fc346` and pushed to `origin/chore/repo-foundation` on 2026-07-28, after
-Prince tested and authorised it. Not yet merged to `main`.
+Committed as `60fc346` and pushed on 2026-07-28 after Prince tested and authorised it. He
+opened and merged PR #1, so `main` is now `8303b4f`.
 
-Awaiting: a decision on how to get the branch onto `main`, and the first CI run.
+A follow-up commit `7b700a0` fixes the pre-commit `mypy` hook (see below). It is pushed to
+`chore/repo-foundation` but landed after PR #1 merged, so **`main` does not have it yet** and
+still carries the broken hook. It needs a second pull request.
+
+Awaiting: Prince to merge `7b700a0` into `main`.
 
 ## Working tree loss and restoration, 2026-07-28
 
@@ -100,6 +104,26 @@ One caveat remains, stated so it is not mistaken for a stronger result than it i
 - `alembic upgrade head` succeeded against zero migrations. It proves the connection and
   the `Settings` wiring, not that any migration applies.
 
+## CI, verified 2026-07-28
+
+The workflow executed for the first time on PR #1 and again on the merge to `main`. Both
+runs succeeded (run IDs 30384142305 and 30384218493, 43s each) on `ubuntu-24.04`:
+
+```
+uv sync --frozen    Downloading cpython-3.11.15-linux-x86_64-gnu
+                    Installed 66 packages in 143ms
+Assert backend      MasteryBackend.COMPILED
+ruff check          All checks passed!
+ruff format         13 files already formatted
+mypy --strict       Success: no issues found in 11 source files
+pytest              10 passed in 3.62s
+```
+
+This is the independent confirmation the local runs could not give. `uv` resolved and
+downloaded 3.11.15 from `requires-python` with no interpreter setup step, the compiled
+`pyBKT` wheel was selected on a clean machine, and the parameter-recovery tests executed
+rather than skipping. The ADR-0003 remedy holds outside this laptop.
+
 ## ADR-0003 was factually wrong; corrected 2026-07-28
 
 ADR-0003 stated that `pyBKT` publishes compiled manylinux wheels and that moving to Linux
@@ -159,14 +183,14 @@ been produced and `evaluation/` does not exist yet; it arrives with Phase 9.
 - `docker-credential-desktop.exe` is not on PATH. Docker Desktop was installed through WinGet, which links only `docker.exe` and `dockerd.exe`, so `docker compose pull` fails with a credentials error until `%LOCALAPPDATA%\Programs\DockerDesktop\resources\bin` is prepended. Adding it to the user PATH permanently is a machine change, left for Prince.
 - CI pins `uv` 0.11.32; the WSL host has 0.11.33 and the Windows host 0.11.32. Harmless for a `--frozen` sync, but worth keeping aligned.
 - CI does not yet start Postgres. Add the service when Phase 1 introduces the first test that needs a database.
-- **The GitHub Actions workflow has still never executed.** Its triggers are `push` to `main` and `pull_request`, so pushing `chore/repo-foundation` fired neither. It needs a pull request, or a merge to `main`, before it runs for the first time. Until then, "CI passes" is a prediction and must not be stated as fact.
+- The workflow's triggers are `push` to `main` and `pull_request`, so pushing a feature branch fires neither. CI first runs when the pull request is opened. Worth knowing before assuming a branch push has been checked.
 - The interpreter is pinned to the 3.11 series, not to an exact patch. `uv` resolved 3.11.15 here. Add a `.python-version` if patch-level drift between machines ever matters for a result.
 - Slice import boundaries from ADR-0001 are conventions checked by review. If they start slipping, add `import-linter`. Not worth the setup cost with one slice.
 
 ## Next 3 actions
 
-1. Get `chore/repo-foundation` onto `main` — via a pull request, which is what makes CI run
-   for the first time. Confirm that run is green before merging.
-2. Re-run `pre-commit run --all-files` now that the files are tracked, since the earlier run
-   had nothing to lint.
+1. Merge `7b700a0` into `main` so the pre-commit `mypy` hook is fixed there too.
+2. Run `pre-commit install` on any machine that will commit, so the hooks actually fire.
+   They are configured and passing but are not installed into `.git/hooks`, so nothing runs
+   them automatically today.
 3. Open `feature/junyi-ingestion` for Phase 1 against the 2015 Chang et al. release.
