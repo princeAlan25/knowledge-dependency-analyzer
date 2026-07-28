@@ -21,9 +21,13 @@ repos:
 
   - repo: local
     hooks:
+      # Run from backend/ rather than the repository root. mypy discovers its configuration
+      # from the working directory, so invoking it from the root silently drops everything
+      # in [tool.mypy] - including the pyBKT import override - and the hook then fails on
+      # errors the real gate does not report. This mirrors the CI step exactly.
       - id: mypy
         name: mypy --strict
-        entry: uv run --project backend mypy --strict backend/src/
+        entry: bash -c 'cd backend && uv run mypy --strict src/'
         language: system
         types: [python]
         files: ^backend/
