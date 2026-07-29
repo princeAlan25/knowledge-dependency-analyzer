@@ -142,6 +142,7 @@ The reasoning, and the layer-first layout that was rejected, are recorded in
 | [0002](docs/adr/ADR-0002-python-fastapi-single-process.md) | One Python process for API and mastery engine, rather than a Nest API with a Python sidecar |
 | [0003](docs/adr/ADR-0003-linux-runtime-for-pybkt.md) | Linux runtime, and a startup guard that refuses a broken pyBKT build |
 | [0004](docs/adr/ADR-0004-development-environment.md) | Working copy inside the WSL filesystem, edited over Remote-WSL |
+| [0005](docs/adr/ADR-0005-junyi-preprocessing.md) | Junyi preprocessing: edge direction, natural key, and failing loudly on unresolvable prerequisites |
 
 ## Features
 
@@ -190,12 +191,89 @@ reject it and the check will need revisiting.
 cd backend && uv run pytest src/kda/features/mastery -v
 ```
 
+### Junyi ingestion and the prerequisite DAG
+
+**What it does.** Reads the Junyi Academy exercise table, turns its `prerequisites` column
+into an edge list, validates the result as a directed acyclic graph, reports its structure,
+and persists it as the knowledge graph the rest of the system traverses.
+
+**Why the DAG comes first.** Backward tracing is a search over this structure. If the graph
+is wrong the gap it names is wrong, and no amount of care in the mastery engine recovers
+that. The graph is therefore validated at construction rather than trusted at traversal.
+
+**How it works.**
+
+1. `read_exercise_table` parses the CSV with `csv.DictReader`, requiring the `name` and
+   `prerequisites` columns and rejecting the file outright if either is absent. The file is
+   read as `utf-8-sig`, because the published table carries a byte-order mark that would
+   otherwise become part of the first column name.
+2. Each row yields a `JunyiExercise`. The exercise name is the identifier — see the natural
+   key decision below. Empty prerequisite fields, and the literals `null`, `none` and `nan`,
+   are treated as "no prerequisite" rather than as an exercise called `null`.
+3. `PrerequisiteGraph` builds a `networkx.DiGraph` with edges directed **from prerequisite
+   to dependent**, so a component's `ancestors` are exactly the knowledge it presupposes and
+   backward tracing is an ancestor walk. Nodes and edges are inserted in sorted order, so
+   iteration is deterministic across runs.
+4. Construction fails on a cycle with `CyclicPrerequisiteError`, which carries the offending
+   cycle, and on an edge naming an exercise absent from the table with
+   `UnknownPrerequisiteError`. An invalid graph therefore cannot exist as an object.
+5. `ingest_exercise_table` parses and validates fully before touching the database, then
+   replaces the stored graph in one transaction and returns the SHA-256 of the source file.
+
+**Design decisions.** Recorded in
+[ADR-0005](docs/adr/ADR-0005-junyi-preprocessing.md): edge direction, the exercise name as
+the natural key, splitting the prerequisite field on commas and failing loudly on anything
+unresolvable, and replace-rather-merge ingestion.
+
+**Data model.**
+
+| Table | Columns | Notes |
+|---|---|---|
+| `knowledge_component` | `id` (PK, the exercise name), `topic`, `area` | One row per exercise |
+| `prerequisite_edge` | `id`, `prerequisite_id` → FK, `dependent_id` → FK | Unique on the pair; both sides indexed and `ON DELETE CASCADE` |
+
+**Public interface.** `kda.features.knowledge_graph` exports `PrerequisiteGraph`,
+`PrerequisiteEdge`, `GraphStatistics`, `ExerciseTable`, `JunyiExercise`,
+`read_exercise_table`, `build_graph`, `ingest_exercise_table`, `IngestionReport`, and the
+five domain errors.
+
+**Assumptions and limitations.**
+
+- The prerequisite field is split on commas. The published column description is ambiguous
+  about whether it ever holds more than one name, so any fragment that does not resolve to a
+  row in the table raises rather than being dropped. A wrong assumption fails loudly instead
+  of silently producing a truncated DAG.
+- The exercise table has not yet been ingested. Every number below comes from a synthetic
+  fixture; **no statistic from the real Junyi dataset has been measured.**
+- Whether the published prerequisite relation is acyclic is an open empirical question. If
+  it is not, the cycle-breaking policy is a preprocessing decision that will be recorded in
+  ADR-0005 and reflected here before any downstream number is produced.
+- The relationship annotation file is not used yet. The DAG comes from the exercise table
+  only, as the build plan specifies.
+
+**How to verify it.**
+
+```bash
+cd backend
+uv run pytest src/kda/features/knowledge_graph -v
+
+docker compose up -d postgres            # from the repository root
+uv run alembic upgrade head
+uv run python -m kda.features.knowledge_graph.cli path/to/junyi_Exercise_table.csv --dry-run
+uv run python -m kda.features.knowledge_graph.cli path/to/junyi_Exercise_table.csv
+```
+
+The dry run parses, validates and reports without writing. A cyclic or inconsistent table
+exits non-zero and names the offending components, and nothing is persisted.
+
+**References.** Chang, Hsu & Chen (2015), which published the dataset and its annotations;
+see the reference list below.
+
 ### Everything else
 
-*Not yet built.* Phases 1 through 10 add Junyi ingestion and the prerequisite DAG, the BKT
-engine, the backward tracer, diagnostic probes, the Concept Bank, the HTTP API, the
-frontend, and the Rwandan CBC curriculum bootstrapping. Each gets a section here as it
-lands.
+*Not yet built.* Phases 2 through 10 add the BKT engine, the backward tracer, diagnostic
+probes, the Concept Bank, the HTTP API, the frontend, and the Rwandan CBC curriculum
+bootstrapping. Each gets a section here as it lands.
 
 ## Evaluation
 

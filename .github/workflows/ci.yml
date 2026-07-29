@@ -11,6 +11,24 @@ jobs:
     defaults:
       run:
         working-directory: backend
+    env:
+      # Matches docker-compose.yml apart from the port, which is not remapped here because
+      # nothing else on the runner is using 5432.
+      KDA_DATABASE_URL: postgresql+psycopg://kda:kda@localhost:5432/kda
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: kda
+          POSTGRES_PASSWORD: kda
+          POSTGRES_DB: kda
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U kda -d kda"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     steps:
       - uses: actions/checkout@v4
 
@@ -28,6 +46,14 @@ jobs:
       # and read as a pass. See ADR-0003.
       - name: Assert the compiled mastery backend is installed
         run: uv run python -c "from kda.features.mastery import verify_mastery_backend; print(verify_mastery_backend())"
+
+      # The database-backed tests carry `requires_database` and skip when nothing answers at
+      # KDA_DATABASE_URL. Assert the connection here for the same reason as the mastery
+      # backend above: a silent skip would otherwise read as a pass.
+      - name: Assert the database is reachable
+        run: uv run python -c "from kda.platform.database import get_engine; get_engine().connect().close(); print('database reachable')"
+
+      - run: uv run alembic upgrade head
 
       - run: uv run ruff check .
       - run: uv run ruff format --check .

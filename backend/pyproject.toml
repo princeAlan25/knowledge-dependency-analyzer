@@ -88,12 +88,20 @@ packages = ["kda"]
 module = ["pyBKT.*"]
 ignore_missing_imports = true
 
+# networkx carries inline annotations but no py.typed marker, so mypy will not read them.
+# It is confined to features/knowledge_graph, where PrerequisiteGraph wraps it and exposes
+# a fully typed surface; nothing outside that module touches a networkx object.
+[[tool.mypy.overrides]]
+module = ["networkx.*"]
+ignore_missing_imports = true
+
 [tool.pytest.ini_options]
 testpaths = ["src/kda"]
 python_files = ["test_*.py"]
 addopts = "-q --strict-markers"
 markers = [
     "requires_working_pybkt: needs a pyBKT build whose EM step actually runs (Linux only)",
+    "requires_database: needs a reachable PostgreSQL at the configured KDA_DATABASE_URL",
 ]
 
 [tool.coverage.run]
