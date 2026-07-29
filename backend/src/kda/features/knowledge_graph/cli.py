@@ -53,12 +53,13 @@ def main(argv: list[str] | None = None) -> int:
 
 
 def _report_without_writing(path: Path) -> int:
-    graph, checksum = build_graph(path)
+    _graph, report = build_graph(path)
     logger.info(
         "dry_run_complete",
         source=str(path),
-        source_sha256=checksum,
-        statistics=graph.statistics().render(),
+        source_sha256=report.source_sha256,
+        excluded_edge_count=len(report.excluded_edges),
+        statistics=report.statistics.render(),
     )
     return 0
 

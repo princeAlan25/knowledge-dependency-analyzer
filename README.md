@@ -237,19 +237,72 @@ unresolvable, and replace-rather-merge ingestion.
 `read_exercise_table`, `build_graph`, `ingest_exercise_table`, `IngestionReport`, and the
 five domain errors.
 
+**The ingested graph.** Measured on 2026-07-29 from `junyi_Exercise_table.csv`, SHA-256
+`13292cc2c809985abbacedaba434e39aeb02a7fcb2a32f17b60c4d3f4d769546`, reproducible with the
+`--dry-run` command below.
+
+| | |
+|---|---|
+| Rows in the exercise table | 837 |
+| Knowledge components | 835 (two exercises appear twice, identically) |
+| Prerequisite edges declared | 981 |
+| Edges excluded in preprocessing | 3 |
+| Edges in the graph | 978 |
+| Roots (no prerequisite) | 98 |
+| Leaves (nothing depends on them) | 292 |
+| Isolated (neither) | 59 |
+| Longest prerequisite chain | 65 edges |
+
+Components by area: arithmetic 301, algebra 257, geometry 161, probability-statistics 40,
+analytic-geometry 30, biology 12, calculus 10, unlabelled 19.
+
+**Every prerequisite name resolved.** All 981 declared prerequisites matched a row in the
+table, which confirms the comma-separator reading of the field: had it been wrong, fragments
+would have failed to resolve and ingestion would have stopped.
+
+The longest chain runs from `count_one_by_one_1` to `chain_rule_1` — sixty-five steps from
+counting objects one by one to the calculus chain rule. `solving_quadratics_by_factoring`
+has 139 ancestors. Both numbers are the argument for this project: a student who fails
+quadratic factorisation has 139 candidate gaps behind them, and no teacher is going to probe
+139 concepts. Locating the earliest unmastered one is a search problem, which is what the
+backward tracer in Phase 3 exists to solve.
+
+**Preprocessing applied.** Three of the 981 declared edges are excluded, each listed
+individually in `preprocessing.py` with its justification, and each logged at ingestion:
+
+| Excluded edge | Reason |
+|---|---|
+| `number_sense_length_l1` → itself | An exercise cannot be its own prerequisite |
+| `proportions_1` → itself | As above |
+| `simplifying_radicals` → `adding_and_subtracting_radicals` | Closes a three-cycle; `relationship_annotation_training.csv` scores the opposite direction 7.56/9 across nine annotators |
+
+The published relation is therefore **not** acyclic as distributed: it contains two
+self-loops and one three-cycle among `simplifying_radicals`,
+`adding_and_subtracting_radicals` and `radical_multiplication_and_division`. The exclusions
+are enumerated rather than produced by a cycle-breaking heuristic, because a heuristic
+removes whichever edge it reaches first and its result can change with iteration order — the
+graph every downstream number rests on has to be reproducible. After the exclusions the
+graph is validated acyclic in the ordinary way, so a future dataset that introduced a new
+cycle would still be rejected.
+
 **Assumptions and limitations.**
 
-- The prerequisite field is split on commas. The published column description is ambiguous
-  about whether it ever holds more than one name, so any fragment that does not resolve to a
-  row in the table raises rather than being dropped. A wrong assumption fails loudly instead
-  of silently producing a truncated DAG.
-- The exercise table has not yet been ingested. Every number below comes from a synthetic
-  fixture; **no statistic from the real Junyi dataset has been measured.**
-- Whether the published prerequisite relation is acyclic is an open empirical question. If
-  it is not, the cycle-breaking policy is a preprocessing decision that will be recorded in
-  ADR-0005 and reflected here before any downstream number is produced.
-- The relationship annotation file is not used yet. The DAG comes from the exercise table
-  only, as the build plan specifies.
+- The prerequisite field is split on commas. Any fragment that does not resolve to a row
+  raises rather than being dropped, so a wrong reading fails loudly instead of silently
+  producing a truncated DAG. On the published table nothing failed to resolve.
+- Two exercises (`matrix_mul_two`, `matrix_app_fruit_oil`) appear twice, identical except
+  for `creation_date`. Identical repeats are collapsed; a repeat that disagreed on
+  prerequisites, topic or area would raise, since there would be no non-arbitrary way to
+  choose between the rows.
+- The direction chosen for the radicals cycle rests on a single annotated pair rated by nine
+  people. It is the best evidence available in the dataset, but it is one judgement, not a
+  consensus of many.
+- Exercises are not filtered by the `live` column; retired exercises remain components so
+  that historical attempts referencing them keep their edges.
+- The relationship annotation file is used only to justify that one exclusion. The DAG comes
+  from the exercise table, as the build plan specifies.
+- These are structural statistics of the dataset, not evaluation results. No model has been
+  fitted and no predictive metric has been measured; that is Phase 2 and Phase 9.
 
 **How to verify it.**
 

@@ -22,6 +22,11 @@ def exercise(name: str, *prerequisites: str) -> JunyiExercise:
     )
 
 
+def store(repository: SqlAlchemyKnowledgeGraphRepository, *exercises: JunyiExercise) -> None:
+    table = ExerciseTable(exercises=exercises)
+    repository.replace_all(exercises=table.exercises, edges=table.edges())
+
+
 @pytest.fixture
 def session() -> Iterator[Session]:
     engine = get_engine()
@@ -37,9 +42,7 @@ def session() -> Iterator[Session]:
 
 def test_round_trips_components_and_edges(session: Session) -> None:
     repository = SqlAlchemyKnowledgeGraphRepository(session)
-    repository.replace_all(
-        ExerciseTable(exercises=(exercise("a"), exercise("b", "a"), exercise("c", "b")))
-    )
+    store(repository, exercise("a"), exercise("b", "a"), exercise("c", "b"))
 
     assert repository.component_count() == 3
     assert repository.edge_count() == 2
@@ -52,10 +55,8 @@ def test_round_trips_components_and_edges(session: Session) -> None:
 
 def test_replace_all_is_idempotent(session: Session) -> None:
     repository = SqlAlchemyKnowledgeGraphRepository(session)
-    table = ExerciseTable(exercises=(exercise("a"), exercise("b", "a")))
-
-    repository.replace_all(table)
-    repository.replace_all(table)
+    store(repository, exercise("a"), exercise("b", "a"))
+    store(repository, exercise("a"), exercise("b", "a"))
 
     assert repository.component_count() == 2
     assert repository.edge_count() == 1
@@ -63,8 +64,8 @@ def test_replace_all_is_idempotent(session: Session) -> None:
 
 def test_replace_all_removes_components_absent_from_the_new_table(session: Session) -> None:
     repository = SqlAlchemyKnowledgeGraphRepository(session)
-    repository.replace_all(ExerciseTable(exercises=(exercise("a"), exercise("b", "a"))))
-    repository.replace_all(ExerciseTable(exercises=(exercise("c"),)))
+    store(repository, exercise("a"), exercise("b", "a"))
+    store(repository, exercise("c"))
 
     assert repository.component_count() == 1
     assert repository.edge_count() == 0
@@ -73,8 +74,17 @@ def test_replace_all_removes_components_absent_from_the_new_table(session: Sessi
 
 def test_edges_reference_stored_components(session: Session) -> None:
     repository = SqlAlchemyKnowledgeGraphRepository(session)
-    repository.replace_all(ExerciseTable(exercises=(exercise("a"), exercise("b", "a"))))
+    store(repository, exercise("a"), exercise("b", "a"))
 
     edge = session.query(PrerequisiteEdgeRow).one()
     assert edge.prerequisite_id == "a"
     assert edge.dependent_id == "b"
+
+
+def test_only_the_edges_given_are_stored(session: Session) -> None:
+    """Excluded edges are filtered upstream, so the repository must not re-derive them."""
+    repository = SqlAlchemyKnowledgeGraphRepository(session)
+    repository.replace_all(exercises=(exercise("a"), exercise("b", "a")), edges=())
+
+    assert repository.component_count() == 2
+    assert repository.edge_count() == 0

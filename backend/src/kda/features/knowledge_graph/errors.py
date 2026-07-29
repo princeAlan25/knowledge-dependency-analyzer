@@ -31,8 +31,10 @@ class UnknownPrerequisiteError(KnowledgeGraphError):
 class DuplicateKnowledgeComponentError(KnowledgeGraphError):
     def __init__(self, component: KnowledgeComponentId) -> None:
         super().__init__(
-            f"Exercise {component!r} appears more than once in the exercise table. The name is "
-            "used as the primary key, so the rows cannot be distinguished."
+            f"Exercise {component!r} appears more than once in the exercise table with "
+            "differing prerequisites, topic or area. The name is the primary key, so there is "
+            "no non-arbitrary way to choose between the rows. Identical repeats are collapsed; "
+            "this one is a genuine conflict and needs a preprocessing decision."
         )
         self.component = component
 

@@ -1,7 +1,7 @@
 # ADR-0005: Preprocessing decisions for the Junyi prerequisite graph
 
-- Status: accepted, with one question left open pending the data
-- Date: 2026-07-29
+- Status: accepted
+- Date: 2026-07-29 (open question resolved the same day, against the real table)
 
 ## Context
 
@@ -60,18 +60,66 @@ knowledge component regardless of whether it was live at export time, because a 
 historical attempts may reference an exercise later retired, and dropping it would break
 those edges. This is revisited if the ingested statistics show a large retired population.
 
-## Open question
+**6a. Identical repeated rows are collapsed; disagreeing ones raise.** The published table
+contains 837 rows but 835 distinct names: `matrix_mul_two` and `matrix_app_fruit_oil` each
+appear twice, identical in every field this pipeline reads and differing only in
+`creation_date`. Collapsing them loses nothing. A repeat that disagreed on prerequisites,
+topic or area would raise `DuplicateKnowledgeComponentError`, because the name is the
+primary key and there would be no non-arbitrary way to pick a winner. The literal `N/A`,
+which appears as the topic and area of retired exercises, is read as missing rather than as
+a category called "N/A".
 
-**Whether the published prerequisite relation is acyclic has not been measured.** The
-dataset has not yet been obtained, so this is genuinely unknown rather than assumed.
-`PrerequisiteGraph` currently refuses any cyclic input with `CyclicPrerequisiteError`, which
-is the correct default: a cycle means the structure is not a prerequisite order and backward
-tracing has no defined halt.
+## 7. The published relation is cyclic; three edges are excluded by name
 
-If the real table turns out to contain cycles, breaking them is a preprocessing decision
-that changes every downstream number, and it will be taken explicitly, recorded in this ADR
-with the count and identity of the cycles found, and reflected in the README before any
-result is produced. It will not be resolved by quietly discarding edges.
+This resolves what was an open question when this ADR was first written. Measured against
+`junyi_Exercise_table.csv`, SHA-256
+`13292cc2c809985abbacedaba434e39aeb02a7fcb2a32f17b60c4d3f4d769546`: the table holds 837
+rows, 835 distinct exercises and 981 declared prerequisite edges, and **it is not acyclic as
+distributed.** It contains exactly three cycles:
+
+| Cycle | Members |
+|---|---|
+| self-loop | `number_sense_length_l1` |
+| self-loop | `proportions_1` |
+| three-cycle | `simplifying_radicals` → `adding_and_subtracting_radicals` → `radical_multiplication_and_division` → back |
+
+All 981 prerequisite names resolved to rows in the table, so decision 3 above is confirmed
+by the data rather than merely assumed.
+
+**The two self-loops are excluded** as data errors. An exercise cannot be its own
+prerequisite under any reading; there is no interpretive choice to make.
+
+**The three-cycle is broken by removing `simplifying_radicals -> adding_and_subtracting_radicals`.**
+The basis is the dataset's own annotations rather than my judgement.
+`relationship_annotation_training.csv` covers exactly one of the three edges and contradicts
+it: for the pair (`adding_and_subtracting_radicals`, `simplifying_radicals`) it reports
+`Prerequisite_avg = 7.56` on a 1–9 scale across nine annotators, where the score measures how
+strongly Exercise_A must be completed before Exercise_B. The annotators therefore place
+adding and subtracting radicals *before* simplifying them, which is the opposite of what the
+exercise table declares. That makes this the one edge in the cycle the dataset itself
+disputes, and the one to drop.
+
+The exclusions are listed individually in
+`features/knowledge_graph/preprocessing.py`, each carrying its reason, and each is logged
+when ingestion runs. They are **not** produced by a cycle-breaking heuristic. A heuristic
+removes whichever edge its traversal reaches first, so its output can change with iteration
+order or a NetworkX upgrade, and the graph every downstream number rests on would stop being
+reproducible. An enumerated list is auditable and stable; adding to it is a decision that
+comes back to this document.
+
+After the exclusions the graph is validated acyclic in the ordinary way, so this is not a
+suppression of the check: a future revision of the dataset that introduced a new cycle would
+still be rejected outright, and a listed exclusion that no longer matches anything is
+reported as unmatched rather than ignored.
+
+The resulting graph: 835 components, 978 edges, 98 roots, 292 leaves, 59 isolated, longest
+chain 65 edges.
+
+**Caveat, stated plainly.** The direction chosen for the radicals cycle rests on a single
+annotated pair judged by nine people. It is the best evidence the dataset offers and it is
+better than an unexplained choice, but it is one judgement rather than a settled consensus,
+and a reviewer is entitled to disagree with it. Three edges out of 981 are affected, all
+within one topic.
 
 ## Alternatives considered
 

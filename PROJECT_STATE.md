@@ -36,16 +36,65 @@ Done so far:
 - ADR-0005 recording the preprocessing decisions; README feature section written
 - 44 tests pass, including 11 graph tests of which 5 are hypothesis property tests
 
-Remaining: run against the real exercise table once Prince has it, then record the measured
-statistics and resolve the open question in ADR-0005.
+- Ingested the real exercise table on 2026-07-29; statistics below, ADR-0005's open question
+  resolved against the data, README updated with the measured figures
 
-Awaiting: the Junyi dataset, and Prince's review of the branch.
+Remaining: nothing. The Phase 1 gate is met.
+
+Awaiting: Prince's review of the branch.
+
+## Phase 1 measured results
+
+Source `junyi_Exercise_table.csv`, SHA-256
+`13292cc2c809985abbacedaba434e39aeb02a7fcb2a32f17b60c4d3f4d769546`. Reproduce with
+`uv run python -m kda.features.knowledge_graph.cli <path> --dry-run`.
+
+| | |
+|---|---|
+| Rows / distinct components | 837 / 835 |
+| Declared edges / excluded / graph edges | 981 / 3 / 978 |
+| Roots / leaves / isolated | 98 / 292 / 59 |
+| Longest prerequisite chain | 65 edges |
+
+Areas: arithmetic 301, algebra 257, geometry 161, probability-statistics 40,
+analytic-geometry 30, biology 12, calculus 10, unlabelled 19.
+
+All 981 declared prerequisite names resolved to rows in the table, which confirms the
+comma-separator reading rather than merely assuming it.
+
+The longest chain runs `count_one_by_one_1` to `chain_rule_1`, and
+`solving_quadratics_by_factoring` has 139 ancestors. Those two figures are the argument for
+the whole project and belong in the thesis introduction.
+
+These are structural statistics of the dataset. **No model has been fitted and no predictive
+metric has been measured**; that is Phase 2 and Phase 9. `evaluation/` still does not exist.
+
+## The dataset is cyclic; three edges excluded
+
+Answered on 2026-07-29, having been open when ADR-0005 was written: the published relation
+is **not** acyclic. Two self-loops (`number_sense_length_l1`, `proportions_1`) and one
+three-cycle among `simplifying_radicals`, `adding_and_subtracting_radicals` and
+`radical_multiplication_and_division`.
+
+Decided with Prince: exclude the self-loops as unambiguous data errors, and break the
+three-cycle by removing `simplifying_radicals -> adding_and_subtracting_radicals`, which is
+the one edge the dataset's own annotations contradict —
+`relationship_annotation_training.csv` scores the opposite direction 7.56/9 across nine
+annotators. Exclusions are enumerated by name in `preprocessing.py` with their reasons, not
+derived by a cycle-breaking heuristic whose output could shift with iteration order.
+
+Caveat carried forward: that direction rests on one annotated pair judged by nine people.
+Three edges of 981 are affected, all in one topic.
 
 ## Dataset acquisition
 
 Decided 2026-07-29: the 2015 Chang et al. release, obtained by Prince from PSLC DataShop
-(dataset 1198, free account and terms acceptance required, so it cannot be scripted). No
-copy exists on either host — both were searched.
+(dataset 1198, free account and terms acceptance required, so it cannot be scripted).
+
+Obtained 2026-07-29, in `C:\Users\PrinceAlan\Downloads\junyi`:
+`junyi_Exercise_table.csv` (139,957 bytes), `relationship_annotation_training.csv`,
+`relationship_annotation_testing.csv`. **`junyi_ProblemLog_original.csv` is not among them**
+and Phase 2 needs it for BKT fitting — roughly 25.9M rows, 2.6 GB decompressed.
 
 The EduData mirror at `base.ustc.edu.cn` holds the same archive
 (`junyi.rar`, 1,295,551,222 bytes) and is reachable, but measured at 84–99 KB/s, roughly
@@ -203,13 +252,14 @@ That is the check that matters, since the hooks had previously only ever been ru
 
 ## Open questions for Prince
 
-1. **The Junyi archive itself.** Download dataset 1198 from PSLC DataShop and put
-   `junyi_Exercise_table.csv` somewhere reachable; ingestion checksums whatever it is given.
-   Nothing else in Phase 1 is blocked on it.
-2. **Cycles in the published prerequisite relation** — unknown until the table is parsed. If
-   the real data contains them, the cycle-breaking policy is a preprocessing decision that
-   changes every downstream number and needs an explicit call. See the open question in
-   ADR-0005.
+1. **`junyi_ProblemLog_original.csv` for Phase 2.** The exercise table and both annotation
+   files are here, but the problem log is not, and BKT cannot be fitted without it. It is the
+   large one (~2.6 GB decompressed) and comes from the same DataShop dataset.
+2. **Should the graph statistics be written to a versioned artifact?** They are currently
+   reproducible from a documented command plus the source checksum, which satisfies the
+   spirit of charter section 3, but they are not written to `evaluation/results/` because
+   that directory belongs to Phase 9. Worth deciding whether structural statistics count as
+   results that need artifacts, or only model metrics do.
 
 ## Known issues / debt
 
@@ -225,7 +275,8 @@ That is the check that matters, since the hooks had previously only ever been ru
 
 ## Next 3 actions
 
-1. Prince reviews `feature/junyi-ingestion` and downloads the Junyi archive from DataShop.
-2. Run ingestion against the real exercise table; record the measured statistics in the
-   README and resolve the cycle question in ADR-0005 with what the data actually shows.
-3. Open `feature/bkt-engine` for Phase 2 once the graph is ingested.
+1. Prince reviews and merges `feature/junyi-ingestion`.
+2. Obtain `junyi_ProblemLog_original.csv`, which Phase 2 needs.
+3. Open `feature/bkt-engine` for Phase 2: wrap pyBKT behind a `MasteryEstimator` protocol,
+   fit per knowledge component, and enforce the data floor with
+   `InsufficientOpportunitiesError` rather than fitting garbage.
