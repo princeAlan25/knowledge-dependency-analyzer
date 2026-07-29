@@ -3,6 +3,11 @@ from logging.config import fileConfig
 from alembic import context
 from sqlalchemy import engine_from_config, pool
 
+# Autogenerate only sees tables whose modules have been imported. Each feature slice
+# registers its own below, which makes this file the composition root for the schema in the
+# same way api/ is for routers. A slice whose models are missing produces a silently empty
+# migration, so anything with tables belongs here.
+from kda.features.knowledge_graph import models as knowledge_graph_models  # noqa: F401
 from kda.platform.config import get_settings
 from kda.platform.database import Base
 
