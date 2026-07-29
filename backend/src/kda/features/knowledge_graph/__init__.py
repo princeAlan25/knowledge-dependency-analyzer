@@ -11,6 +11,12 @@ from kda.features.knowledge_graph.graph import (
     PrerequisiteGraph,
 )
 from kda.features.knowledge_graph.junyi import ExerciseTable, JunyiExercise, read_exercise_table
+from kda.features.knowledge_graph.preprocessing import (
+    EXCLUDED_EDGES,
+    ExcludedEdge,
+    ExclusionResult,
+    apply_exclusions,
+)
 from kda.features.knowledge_graph.service import (
     IngestionReport,
     build_graph,
@@ -18,8 +24,11 @@ from kda.features.knowledge_graph.service import (
 )
 
 __all__ = [
+    "EXCLUDED_EDGES",
     "CyclicPrerequisiteError",
     "DuplicateKnowledgeComponentError",
+    "ExcludedEdge",
+    "ExclusionResult",
     "ExerciseTable",
     "GraphStatistics",
     "IngestionReport",
@@ -29,6 +38,7 @@ __all__ = [
     "PrerequisiteEdge",
     "PrerequisiteGraph",
     "UnknownPrerequisiteError",
+    "apply_exclusions",
     "build_graph",
     "ingest_exercise_table",
     "read_exercise_table",

@@ -26,7 +26,8 @@ REQUIRED_COLUMNS = frozenset({EXERCISE_NAME_COLUMN, PREREQUISITE_COLUMN})
 # assumption here therefore fails loudly instead of silently producing a truncated DAG.
 PREREQUISITE_SEPARATOR = ","
 
-_MISSING_MARKERS = frozenset({"", "null", "none", "nan"})
+# "N/A" is used for topic and area on retired exercises in the published table.
+_MISSING_MARKERS = frozenset({"", "null", "none", "nan", "n/a"})
 
 
 @dataclass(frozen=True, slots=True)
@@ -69,23 +70,32 @@ def _parse_rows(handle_name: str, handle: Iterator[str]) -> Iterator[JunyiExerci
             f"{handle_name} is missing required column(s): {', '.join(sorted(missing))}"
         )
 
-    seen: set[KnowledgeComponentId] = set()
+    # The published table repeats two retired exercises verbatim apart from creation_date,
+    # which is not read here. A repeat that agrees on everything the graph uses is an export
+    # artifact and is collapsed; one that disagrees is a genuine key collision and raises,
+    # because silently picking a winner would change the graph on an arbitrary basis.
+    seen: dict[KnowledgeComponentId, JunyiExercise] = {}
     for row in reader:
         name = _clean(row.get(EXERCISE_NAME_COLUMN))
         if name is None:
             continue
 
         component_id = KnowledgeComponentId(name)
-        if component_id in seen:
-            raise DuplicateKnowledgeComponentError(component_id)
-        seen.add(component_id)
-
-        yield JunyiExercise(
+        exercise = JunyiExercise(
             component_id=component_id,
             prerequisites=_parse_prerequisites(row.get(PREREQUISITE_COLUMN)),
             topic=_clean(row.get(TOPIC_COLUMN)),
             area=_clean(row.get(AREA_COLUMN)),
         )
+
+        previous = seen.get(component_id)
+        if previous is not None:
+            if previous != exercise:
+                raise DuplicateKnowledgeComponentError(component_id)
+            continue
+
+        seen[component_id] = exercise
+        yield exercise
 
 
 def _parse_prerequisites(raw: str | None) -> tuple[KnowledgeComponentId, ...]:

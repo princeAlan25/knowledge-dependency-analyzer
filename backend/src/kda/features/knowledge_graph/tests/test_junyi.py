@@ -82,13 +82,33 @@ def test_missing_prerequisite_markers_yield_no_edges(tmp_path: Path, marker: str
     assert table.exercises[0].prerequisites == ()
 
 
-def test_duplicate_exercise_names_are_rejected(tmp_path: Path) -> None:
+def test_identical_repeated_rows_are_collapsed(tmp_path: Path) -> None:
+    """The published table repeats two retired exercises verbatim apart from creation_date."""
     path = write_table(
         tmp_path,
-        "a,1,,0,0,2012-01-01,10,A,A,t,ar\na,1,,0,0,2012-01-01,10,A,A,t,ar\n",
+        "a,1,,0,0,2014-06-20,10,A,A,t,ar\na,1,,0,0,2014-04-30,10,A,A,t,ar\n",
     )
-    with pytest.raises(DuplicateKnowledgeComponentError):
+    table = read_exercise_table(path)
+    assert table.component_ids == (KnowledgeComponentId("a"),)
+
+
+def test_repeated_rows_that_disagree_are_rejected(tmp_path: Path) -> None:
+    path = write_table(
+        tmp_path,
+        "p,1,,0,0,2012-01-01,10,P,P,t,ar\n"
+        "a,1,,0,0,2012-01-01,10,A,A,t,ar\n"
+        "a,1,p,0,0,2012-01-01,10,A,A,t,ar\n",
+    )
+    with pytest.raises(DuplicateKnowledgeComponentError, match="differing"):
         read_exercise_table(path)
+
+
+@pytest.mark.parametrize("marker", ["N/A", "n/a"])
+def test_na_topic_and_area_become_missing(tmp_path: Path, marker: str) -> None:
+    path = write_table(tmp_path, f"a,1,,0,0,2012-01-01,10,A,A,{marker},{marker}\n")
+    exercise = read_exercise_table(path).exercises[0]
+    assert exercise.topic is None
+    assert exercise.area is None
 
 
 def test_a_missing_required_column_is_rejected(tmp_path: Path) -> None:
@@ -120,11 +140,11 @@ def test_a_prerequisite_that_is_not_an_exercise_is_rejected(tmp_path: Path) -> N
 
 def test_build_graph_reports_a_stable_checksum(tmp_path: Path) -> None:
     rows = "a,1,,0,0,2012-01-01,10,A,A,t,ar\nb,1,a,0,0,2012-01-01,10,B,B,t,ar\n"
-    first, first_checksum = build_graph(write_table(tmp_path / "one", rows))
-    second, second_checksum = build_graph(write_table(tmp_path / "two", rows))
+    first, first_report = build_graph(write_table(tmp_path / "one", rows))
+    second, second_report = build_graph(write_table(tmp_path / "two", rows))
 
-    assert first_checksum == second_checksum
-    assert len(first_checksum) == 64
+    assert first_report.source_sha256 == second_report.source_sha256
+    assert len(first_report.source_sha256) == 64
     assert first.statistics() == second.statistics()
 
 
