@@ -343,21 +343,156 @@ exits non-zero and names the offending components, and nothing is persisted.
 **References.** Chang, Hsu & Chen (2015), which published the dataset and its annotations;
 see the reference list below.
 
+### Mastery estimation
+
+**What it does.** Fits Bayesian Knowledge Tracing parameters for each knowledge component
+from the Junyi attempt log, and applies them to a learner's responses to produce a posterior
+probability that the learner has mastered that component.
+
+**How it works.** BKT models a learner as being in one of two latent states — mastered or
+not — and four parameters describe the rest: `prior` P(L₀), the chance of arriving already
+mastered; `learns` P(T), the chance of acquiring mastery at each opportunity; `guesses` P(G),
+the chance of answering correctly without mastery; and `slips` P(S), the chance of answering
+incorrectly despite it.
+
+Each response updates the posterior in two steps. First Bayes' rule conditions on what was
+observed:
+
+```
+correct:    P(L|obs) = L(1-S) / [ L(1-S) + (1-L)G ]
+incorrect:  P(L|obs) = L·S    / [ L·S    + (1-L)(1-G) ]
+```
+
+then the learning transition allows for having acquired mastery since:
+
+```
+P(L') = P(L|obs) + (1 - P(L|obs))·T
+```
+
+`pyBKT` fits the four parameters; the update above is implemented in this repository rather
+than delegated. That is deliberate. It is a closed form, and keeping it separate means the
+backward tracer can carry a posterior forward probe by probe without holding a fitted model,
+and the invariants can be property-tested without fitting anything.
+
+**Two refusals.** A BKT fit on thin data returns four numbers that look exactly like a good
+fit, so the estimator declines rather than producing them.
+
+`InsufficientOpportunitiesError` is raised before fitting, when too few learners have long
+enough sequences for the parameters to be identifiable. The floor counts **learners who
+reach the sequence length**, not the mean sequence length — most learners attempt a component
+a handful of times and stop, so a mean-based floor rejects even the busiest components in the
+dataset. `addition_1` has 73,554 learners at a mean of 12.2 attempts, of whom 11,253 have
+fifteen or more.
+
+`DegenerateFitError` is raised after fitting, when guess + slip ≥ 1. Past that bound the
+model inverts: an unmastered guesser is likelier to answer correctly than a master is, so the
+posterior moves away from the truth and "mastery" stops meaning mastery. Baker, Corbett and
+Aleven (2008) call this model degeneracy.
+
+`Probability` is a value object that refuses NaN and anything outside [0, 1], because BKT's
+characteristic failure is a NaN prior that looks like a number all the way to the report.
+
+**Coverage of the graph.** Measured on the published log: 722 of the 835 graph components
+appear at all, and **527 clear the data floor**. The remaining 308 cannot carry a fitted
+estimate — 113 have no attempt data and 195 too little. What the backward tracer does when it
+reaches one of those is an open design question, recorded in `PROJECT_STATE.md`.
+
+**Public interface.** `kda.features.mastery` exports `MasteryEstimator`, `FittedParameters`,
+`fit_component`, `BktParameters`, `AttemptLog`, the posterior functions `observe`, `trace`
+and `probability_correct`, and the error types.
+
+**Assumptions and limitations.**
+
+- One parameter set per component, shared across learners. Individualised priors arrive with
+  the Concept Bank in Phase 5.
+- Components near the ceiling are weakly identified. `addition_1` fits a guess of 0.58
+  because with a prior of 0.98 almost no unmastered behaviour remains for that parameter to
+  be estimated from. This is a known property of BKT, not a defect, and it is why the
+  degeneracy check exists.
+- Ordering uses `time_done`, with `problem_number` as a tiebreak.
+- 308 components cannot be fitted at all.
+
+**How to verify it.**
+
+```bash
+cd backend
+uv run pytest src/kda/features/mastery -v
+```
+
+**References.** Corbett & Anderson (1994) for the model; Baker, Corbett & Aleven (2008) for
+model degeneracy; Badrinath, Wang & Pardos (2021) for `pyBKT`. See the reference list below.
+
 ### Everything else
 
-*Not yet built.* Phases 2 through 10 add the BKT engine, the backward tracer, diagnostic
-probes, the Concept Bank, the HTTP API, the frontend, and the Rwandan CBC curriculum
-bootstrapping. Each gets a section here as it lands.
+*Not yet built.* Phases 3 through 10 add the backward tracer, diagnostic probes, the Concept
+Bank, the HTTP API, the frontend, and the Rwandan CBC curriculum bootstrapping. Each gets a
+section here as it lands.
 
 ## Evaluation
 
-*Not yet measured.* No number will appear in this section that was not produced by a script
-in `evaluation/` and recorded in `evaluation/results/` together with its commit SHA, random
-seed, dataset version, and preprocessing configuration.
+No number appears in this section that was not produced by a script in `evaluation/` and
+recorded in `evaluation/results/` together with its commit SHA, random seed, dataset
+checksums, and preprocessing configuration.
 
-Three studies are planned for Phase 9: predictive accuracy (AUC and RMSE under five-fold
-cross-validation on Junyi), gap-localisation accuracy (simulated students with an injected
-known missing prerequisite), and a usability instrument.
+Three studies are planned. Study 1 is measured; studies 2 and 3 arrive in Phase 9.
+
+### Study 1 — predictive accuracy (measured)
+
+Reproduce:
+
+```bash
+uv run --project backend python evaluation/predictive_accuracy.py
+```
+
+**Method.** Learners are split, not rows: 20% of the learners on each component are held out
+entirely, the parameters are fitted on the remaining 80%, and every held-out learner's
+sequence is then predicted one opportunity at a time, each prediction made before its
+response is seen. Predicting a held-out *opportunity* for a learner whose other opportunities
+trained the model leaks information; predicting for an unseen learner is the question the
+deployed system actually faces. Predictions come from the same posterior filter the backward
+tracer uses, not from `pyBKT`'s own predict path, so what is scored is what will run.
+
+**Result**, over 527 fittable components and 5,143,255 held-out predictions:
+
+| Metric | Value |
+|---|---|
+| Within-component AUC (weighted by predictions) | **0.6644** |
+| Within-component AUC (unweighted mean) | 0.7093 |
+| Within-component AUC (median) | 0.7096 |
+| Pooled AUC across all predictions | 0.7830 |
+| RMSE | 0.3382 |
+
+**Why the within-component figure is the headline.** Pooling every prediction into a single
+AUC also rewards telling components apart. Predicted base rates across the graph span 0.019
+to 0.975 with a standard deviation of 0.214, so a model that knew nothing about any learner
+but did know each component's difficulty would already score well above chance on the pooled
+set. Averaging the per-component figures removes that and leaves discrimination *within* a
+component, which is what knowledge tracing claims to provide. Both are reported because
+published figures differ in which they use, and a comparison across protocols is not
+meaningful without saying which was computed.
+
+0.6644 sits within the band the literature reports for standard BKT on Junyi. That is offered
+as a sanity check, not as a target that was aimed at; the preprocessing here is documented in
+ADR-0005 and ADR-0006 and differs from any particular published pipeline.
+
+**Health of the fits.** No parameter landed at a bound — zero components at ≤0.001 or ≥0.999
+on any of the four — so the EM converged rather than being pinned, which is the failure that
+motivated ADR-0003. No fit was degenerate: the largest guess + slip was 0.8566 against the
+1.0 bound. No component scored below chance; the weakest was 0.5016 and the strongest 0.9275,
+with 34 of 527 below 0.60.
+
+**Limitations.**
+
+- A single 80/20 split, not cross-validation. Five-fold is Phase 9's job.
+- Only the 527 components clearing the data floor are scored. The other 308 carry no fitted
+  estimate at all, so this figure describes the part of the graph the estimator can serve,
+  not the whole graph.
+- One parameter set per component, shared across learners.
+
+### Studies 2 and 3 — not yet measured
+
+Gap-localisation accuracy (simulated learners with an injected known missing prerequisite)
+and a usability instrument arrive in Phase 9.
 
 ## Data and privacy
 
@@ -377,6 +512,10 @@ fetch and checksum their inputs.
 
 - Corbett, A. T., & Anderson, J. R. (1994). Knowledge tracing: Modeling the acquisition of
   procedural knowledge. *User Modeling and User-Adapted Interaction*, 4(4), 253–278.
+- Baker, R. S. J. d., Corbett, A. T., & Aleven, V. (2008). More accurate student modeling
+  through contextual estimation of slip and guess probabilities in Bayesian knowledge
+  tracing. *Proceedings of the 9th International Conference on Intelligent Tutoring
+  Systems*, 406–415. (Model degeneracy.)
 - Badrinath, A., Wang, F., & Pardos, Z. (2021). pyBKT: An accessible Python library of
   Bayesian Knowledge Tracing models. *Proceedings of the 14th International Conference on
   Educational Data Mining*.

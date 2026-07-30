@@ -102,6 +102,12 @@ ignore_missing_imports = true
 module = ["pyarrow.*"]
 ignore_missing_imports = true
 
+# scikit-learn ships no py.typed marker. Only roc_auc_score is used, at one call site whose
+# inputs and return value are typed.
+[[tool.mypy.overrides]]
+module = ["sklearn.*"]
+ignore_missing_imports = true
+
 [tool.pytest.ini_options]
 testpaths = ["src/kda"]
 python_files = ["test_*.py"]

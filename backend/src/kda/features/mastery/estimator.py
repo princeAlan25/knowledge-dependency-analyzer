@@ -3,6 +3,7 @@
 from collections.abc import Mapping
 from typing import Protocol
 
+import pandas as pd
 import structlog
 
 from kda.domain import KnowledgeComponentId, Probability
@@ -74,19 +75,26 @@ def fit_component(
     seed: int,
     num_fits: int = 5,
     minimum_students: int = DEFAULT_MINIMUM_STUDENTS,
+    observations: pd.DataFrame | None = None,
 ) -> BktParameters:
     """Fit one component, refusing thin data and rejecting a degenerate result.
 
     Raises InsufficientOpportunitiesError before fitting, and DegenerateFitError after, so a
     caller never receives parameters that look usable but are not.
+
+    `observations` overrides the rows used, which is how held-out evaluation fits on training
+    learners only. The floor is still checked against the full log, since it describes
+    whether the component is fittable at all rather than whether one split is large enough.
     """
     verify_mastery_backend()
     from pyBKT.models import Model
 
-    observations = log.observations(component, minimum_students=minimum_students)
+    rows = log.observations(component, minimum_students=minimum_students)
+    if observations is not None:
+        rows = observations
 
     model = Model(seed=seed, num_fits=num_fits)
-    model.fit(data=observations, defaults=_PYBKT_COLUMNS)
+    model.fit(data=rows, defaults=_PYBKT_COLUMNS)
     values = _extract(model, component)
 
     parameters = BktParameters(

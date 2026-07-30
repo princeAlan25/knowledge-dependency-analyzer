@@ -49,9 +49,14 @@ Done so far:
 - `InsufficientOpportunitiesError`, `UnknownKnowledgeComponentError`, `DegenerateFitError`
 - 19 new tests, 8 of them hypothesis property tests; 90 in the suite
 
-Remaining for the Phase 2 gate: a reproduced baseline AUC on Junyi, written to
-`evaluation/results/` with its seed, commit and preprocessing configuration. **Not yet
-measured.**
+- `features/mastery/evaluation.py` and `evaluation/predictive_accuracy.py` — held-out
+  predictive accuracy, splitting **learners** rather than rows, and predicting through the
+  same posterior filter the tracer will use rather than pyBKT's own predict path
+- Every run writes a timestamped artifact to `evaluation/results/` holding the metric, the
+  commit, the seed, the source and reduced dataset checksums, and the full preprocessing
+  configuration. A capped run is marked `partial` and must not be quoted.
+- 12 further tests covering split determinism, order-independence, disjointness, and that
+  each prediction is made before its response is seen
 
 Awaiting: Prince's review.
 
@@ -197,6 +202,40 @@ changes what the system reports as the gap. Not yet decided; see *Open questions
 
 The estimator confirms the count independently: `AttemptLog.fittable()` reports 527 of the
 722 logged components at the default floor.
+
+## Study 1 measured, 2026-07-30 — predictive accuracy
+
+`evaluation/predictive_accuracy.py`, seed 20260801, 527 fittable components, 5,143,255
+held-out predictions, 29 minutes.
+
+| Metric | Value |
+|---|---|
+| Within-component AUC, weighted by predictions | **0.6644** |
+| Within-component AUC, unweighted mean | 0.7093 |
+| Within-component AUC, median | 0.7096 |
+| Pooled AUC across all predictions | 0.7830 |
+| RMSE | 0.3382 |
+
+The pooled figure came out first and is misleading on its own. Predicted base rates across
+components span 0.019 to 0.975 with sd 0.214, so pooling every prediction into one AUC
+rewards telling components apart as much as discriminating between learners within a
+component — a model knowing only each component's difficulty would score well above chance.
+The weighted per-component figure removes that and is the headline. Both are recorded, in the
+artifact and the README, because published numbers differ in which they use and a
+cross-protocol comparison means nothing without saying which was computed.
+
+0.6644 falls inside the band the charter cites for standard BKT on Junyi. That is a sanity
+check and not a target; the preprocessing is documented in ADR-0005 and ADR-0006 and matches
+no particular published pipeline.
+
+Fit health, which is what ADR-0003 exists to protect: **no parameter at a bound** on any of
+the four (zero components at <=0.001 or >=0.999), so EM converged rather than pinning; **no
+degenerate fit**, largest guess + slip 0.8566 against the 1.0 bound; no component below
+chance, range 0.5016 to 0.9275, with 34 of 527 below 0.60.
+
+Caveats: a single 80/20 learner split rather than cross-validation, which is Phase 9's job;
+and only the 527 fittable components are scored, so this describes the part of the graph the
+estimator can serve rather than the whole graph.
 
 ## First real fits, 2026-07-30
 
