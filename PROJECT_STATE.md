@@ -35,9 +35,25 @@ Done so far:
   been committable. Now `**/data/raw/`, verified at both depths.
 - 16 tests for the reduction; 71 in the suite
 
-Remaining: obtain the reduced Parquet, then the estimator itself.
+- `domain/probability.py` — `Probability`, a value object refusing NaN and anything outside
+  [0, 1], because BKT's failure mode is a NaN that looks like a number all the way to the
+  report
+- `features/mastery/posterior.py` — `BktParameters`, the conditioning and learning steps,
+  `trace`, `probability_correct`, and a `is_degenerate` check for guess + slip >= 1. Written
+  independently of pyBKT so the tracer can update a posterior probe by probe without a model
+  object, and so the invariants are property-testable without fitting anything
+- `features/mastery/attempts.py` — `AttemptLog` over the Parquet, coverage per component,
+  and the data floor
+- `features/mastery/estimator.py` — the `MasteryEstimator` protocol, `FittedParameters`, and
+  `fit_component`, which refuses thin data before fitting and a degenerate result after
+- `InsufficientOpportunitiesError`, `UnknownKnowledgeComponentError`, `DegenerateFitError`
+- 19 new tests, 8 of them hypothesis property tests; 90 in the suite
 
-Awaiting: Prince to run the Colab reduction and download the result.
+Remaining for the Phase 2 gate: a reproduced baseline AUC on Junyi, written to
+`evaluation/results/` with its seed, commit and preprocessing configuration. **Not yet
+measured.**
+
+Awaiting: Prince's review.
 
 ## Completed phase (merged)
 
@@ -139,11 +155,72 @@ Every row parsed, no nulls in the two columns BKT depends on, and the numeric re
 predicted, which is expected — synthetic rows repeat more than real ones. 316 MB is roughly
 8% of the remaining space on `C:`.
 
-**722 distinct exercises appear in the log against 835 components in the graph.** At most 722
-components can therefore be fitted, and at least 113 have no attempt data at all. The exact
-overlap is not yet computed — some log exercises may not appear in the exercise table either.
-This needs a decision in Phase 2: a component the estimator cannot fit still has to have
-defined behaviour when the backward tracer reaches it.
+## Coverage of the graph by the log, measured 2026-07-30
+
+The Parquet was downloaded to `backend/data/raw/` and its SHA-256 verified against the
+report: `67f77fb60fb968eb21e467b549da335e1731d1f829bb21def1a6ea0248eaec85`, matching.
+
+| | |
+|---|---|
+| Graph components | 835 |
+| Components appearing in the log | 722 |
+| Components with no attempt data | 113 |
+| Log exercises absent from the graph | 0 |
+| Distinct (component, student) pairs | 2,289,789 |
+
+The two files are consistent: every exercise in the log is a component in the graph.
+
+**How many components can actually be fitted** depends on how the charter's floor — "roughly
+50 students and sequence length around 15" — is read. Measured three ways:
+
+| Reading | Components |
+|---|---|
+| A: at least 50 students, any sequence length | 668 |
+| B: at least 50 students **each** with at least 15 opportunities | 527 |
+| C: at least 750 total observations | 639 |
+
+Reading B is the strictest and the most faithful to the wording, and is the working
+assumption until Phase 2 measures convergence directly. On that reading **527 of 835
+components are fittable and 308 are not** — 113 for want of any data and 195 for want of
+enough.
+
+A first attempt at this used *mean* opportunities per student and reported only 99 fittable.
+That was wrong and is recorded here because the error is instructive: most students attempt
+an exercise a handful of times, so the mean is dragged down even for the busiest components.
+`addition_1` has 73,554 students at a mean of 12.2 attempts, which fails a mean-based floor,
+yet 11,253 of those students have 15 or more attempts, which is ample. Count the students
+who clear the bar, not the average.
+
+**The open decision:** 308 components — 37% of the graph — cannot carry a fitted mastery
+estimate. The backward tracer needs defined behaviour when it reaches one, and the choice
+changes what the system reports as the gap. Not yet decided; see *Open questions*.
+
+The estimator confirms the count independently: `AttemptLog.fittable()` reports 527 of the
+722 logged components at the default floor.
+
+## First real fits, 2026-07-30
+
+Loading the whole log takes 12.8 s and 1.8 GB resident, which fits this machine comfortably.
+Three components fitted end to end through `fit_component`, none degenerate:
+
+| Component | Students | Qualifying | Opportunities | prior | learns | guesses | slips | Fit time |
+|---|---|---|---|---|---|---|---|---|
+| `addition_1` | 73,554 | 11,253 | 895,736 | 0.9818 | 0.0354 | 0.5811 | 0.0316 | 23.1 s |
+| `inequalities_on_a_number_line` | 1,086 | 496 | 18,471 | 0.4691 | 0.0946 | 0.3659 | 0.1397 | 1.3 s |
+| `writing_proportions` | 2,807 | 696 | 34,987 | 0.2516 | 0.0321 | 0.2625 | 0.1790 | 1.5 s |
+
+A useful sanity check: `addition_1` predicts P(correct) = 0.9613 from its prior, against the
+0.964 accuracy measured directly from the log. The filter behaves too — five correct answers
+carry `writing_proportions` from 0.2516 to 0.9920, five wrong ones to 0.0426.
+
+`addition_1` fits a guess of 0.58, which is high. With a prior of 0.98 almost every learner
+is already a master, so there is little unmastered behaviour left for the guess parameter to
+be identified from. That is the known weak identifiability of BKT on near-ceiling components
+rather than a defect, and it is exactly why the degeneracy check exists. Worth revisiting
+when the AUC is measured.
+
+**These are toolchain results, not evaluation results.** No held-out prediction has been
+made and no AUC computed.
 
 The EduData mirror at `base.ustc.edu.cn` holds the same archive
 (`junyi.rar`, 1,295,551,222 bytes) and is reachable, but measured at 84–99 KB/s, roughly
