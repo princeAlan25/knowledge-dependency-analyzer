@@ -25,6 +25,7 @@ dependencies = [
     "networkx==3.4.2",
     "numpy==1.26.4",
     "pandas==2.2.3",
+    "pyarrow==18.1.0",
     "scikit-learn==1.7.2",
     "pyBKT==1.4.1",
 ]
@@ -93,6 +94,12 @@ ignore_missing_imports = true
 # a fully typed surface; nothing outside that module touches a networkx object.
 [[tool.mypy.overrides]]
 module = ["networkx.*"]
+ignore_missing_imports = true
+
+# pyarrow ships no py.typed marker. It is confined to features/mastery/problem_log.py, whose
+# own surface is typed; nothing else in the codebase handles an Arrow object.
+[[tool.mypy.overrides]]
+module = ["pyarrow.*"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]

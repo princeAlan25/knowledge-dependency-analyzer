@@ -14,10 +14,12 @@ venv/
 .coverage.*
 htmlcov/
 
-# Datasets are versioned by checksum and fetched by script, never committed
-data/raw/
-data/interim/
-data/processed/
+# Datasets are versioned by checksum and fetched by script, never committed. The patterns
+# are **-prefixed because a pattern containing a slash is anchored to this file's directory,
+# so a bare `data/raw/` would not match `backend/data/raw/`, which is where the data lives.
+**/data/raw/
+**/data/interim/
+**/data/processed/
 
 # Logs
 logs
