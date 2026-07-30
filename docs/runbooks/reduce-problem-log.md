@@ -13,6 +13,18 @@ same source produces the same checksum.
 The source file must be in Drive. Note its folder; the commands below assume
 `MyDrive/Junyi/`.
 
+**This repository is private, so Colab cannot clone it anonymously** — `git` prompts for a
+username, Colab has no terminal to answer, and the clone fails with `could not read Username
+for 'https://github.com'`. A token is needed.
+
+Create a fine-grained personal access token at
+`github.com/settings/personal-access-tokens`: this repository only, **Contents: read-only**,
+with the shortest expiry that covers the work. Then in Colab open the key icon in the left
+sidebar, add a secret named `GITHUB_TOKEN`, paste the token, and enable notebook access.
+
+Storing it as a Colab secret rather than typing it into a cell keeps it out of the notebook
+source and out of any saved output.
+
 ## In Colab
 
 Open a new notebook. Nothing below is bespoke notebook code — Colab clones this repository
@@ -26,20 +38,47 @@ from google.colab import drive
 drive.mount('/content/drive')
 ```
 
-**2. Clone the repository and install only what the reduction needs.**
+**2. Clone the repository.**
 
-`pyBKT` is deliberately not installed. It must not run off this machine — Colab picks its
-own Python version, and on 3.12 `pyBKT` silently produces NaN (ADR-0003).
+Replace the branch with `main` once the work is merged.
 
 ```python
-!git clone --depth 1 https://github.com/princeAlan25/knowledge-dependency-analyzer.git
-!pip install -q "pandas==2.2.3" "pyarrow==18.1.0"
+import os
+from google.colab import userdata
+
+os.environ["GH_TOKEN"] = userdata.get("GITHUB_TOKEN")
+!git clone --depth 1 -b feature/bkt-engine \
+    "https://x-access-token:$GH_TOKEN@github.com/princeAlan25/knowledge-dependency-analyzer.git"
 ```
 
-**3. Run the reduction.**
+**3. Install only what the reduction needs.**
+
+`pyarrow` is the one thing Colab lacks. Colab's own pandas is left alone: pinning it to the
+project's exact version conflicts with the `google-colab` package and risks breaking the
+Drive integration, and the reduction is a projection whose output is checksummed, so a patch
+difference in pandas would be visible in the report rather than silent.
+
+`pyBKT` is deliberately **not** installed. It must not run here — Colab picks its own Python
+version, and `pyBKT` publishes compiled wheels for cp36 to cp311 only, returning a silent
+NaN prior on anything newer. See ADR-0003.
+
+```python
+!pip install -q "pyarrow==18.1.0"
+```
+
+**4. Check the module is importable before spending minutes on the file.**
 
 ```python
 %env PYTHONPATH=/content/knowledge-dependency-analyzer/backend/src
+!python -c "from kda.features.mastery.problem_log import KEPT_COLUMNS; print(KEPT_COLUMNS)"
+```
+
+If this raises `No module named 'kda'`, the clone in step 2 did not succeed — check its
+output rather than continuing.
+
+**5. Run the reduction.**
+
+```python
 !python -m kda.features.mastery.reduce_cli \
     "/content/drive/MyDrive/Junyi/junyi_ProblemLog_original.csv" \
     "/content/drive/MyDrive/Junyi/junyi_problem_log.parquet"
