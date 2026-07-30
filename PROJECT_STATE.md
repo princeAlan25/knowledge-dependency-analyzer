@@ -121,10 +121,29 @@ available. Decided with Prince on 2026-07-29 — see ADR-0006 — that it is red
 Colab to the five columns BKT reads and downloaded as Parquet, with fitting and every
 reported number staying local on the pinned 3.11 environment.
 
-Measured on a 2,000,000-row synthetic log of the same shape: 17.7x smaller, 668 MB peak
-resident memory, 120,627 rows/s. Extrapolated to the real file that is roughly 3.6 minutes
-and about 140 MB. The synthetic rows are more repetitive than real ones, so the true output
-may be somewhat larger; the CLI reports the actual figures.
+**Reduction run against the real file on 2026-07-30**, in Colab at commit `2a76e12`:
+
+| | |
+|---|---|
+| Rows read | 25,925,992 — exactly the published count |
+| Distinct users | 247,606 |
+| Distinct exercises | 722 |
+| Null `correct` / null `time_done` | 0 / 0 |
+| `time_done` encoding | epoch microseconds |
+| Size | 2,668,566,436 → 316,448,915 bytes (8.4x smaller) |
+| Source SHA-256 | `a7c99ede1f9b19648fdcd953b6ca0b0282bd31f2f913bd9d26b23aa9fcb36a25` |
+| Output SHA-256 | `67f77fb60fb968eb21e467b549da335e1731d1f829bb21def1a6ea0248eaec85` |
+
+Every row parsed, no nulls in the two columns BKT depends on, and the numeric reading of
+`time_done` confirmed. The 8.4x ratio is lower than the 17.7x the synthetic scale test
+predicted, which is expected — synthetic rows repeat more than real ones. 316 MB is roughly
+8% of the remaining space on `C:`.
+
+**722 distinct exercises appear in the log against 835 components in the graph.** At most 722
+components can therefore be fitted, and at least 113 have no attempt data at all. The exact
+overlap is not yet computed — some log exercises may not appear in the exercise table either.
+This needs a decision in Phase 2: a component the estimator cannot fit still has to have
+defined behaviour when the backward tracer reaches it.
 
 The EduData mirror at `base.ustc.edu.cn` holds the same archive
 (`junyi.rar`, 1,295,551,222 bytes) and is reachable, but measured at 84–99 KB/s, roughly
