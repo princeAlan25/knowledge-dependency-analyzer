@@ -37,10 +37,45 @@ Done so far:
   never revisits, the gap is unmastered with every prerequisite mastered, the gap is always
   the start or one of its ancestors, and tracing is deterministic
 
-Remaining: wire the tracer to real fitted parameters — including the pooled fallback for the
-308 unfittable components — and demonstrate a trace end to end on Junyi data.
+- `features/mastery/models.py`, `repository.py`, `provider.py`, `fit_cli.py` and migration
+  `39b5e7fd0590` — fitted parameters persisted to `bkt_parameters`, with database
+  CHECK constraints refusing a degenerate set (guess + slip >= 1) as a second line of defence
+  behind the estimator, and `StoredParameterMasteryProvider` supplying the tracer
+- Pooled fallback implemented: components the data cannot support are stored with the mean of
+  every fitted set and marked `pooled`, so the tracer has an entry for every graph component
+  and can always say which kind of evidence a verdict rests on
+- 12 further tests; 127 in the suite, no skips
 
-Awaiting: Prince's review.
+Remaining: **run the fit and demonstrate a real trace.** Blocked, see below.
+
+Awaiting: disk space on `C:`, then Prince's review.
+
+## BLOCKER: WSL crashes for want of disk space on C:
+
+`uv run python -m kda.features.mastery.fit_cli` cannot complete. WSL2 terminates mid-run
+with `Wsl/Service/0x80072746`, taking the whole VM with it. This is not the program failing:
+the Linux VM is being killed.
+
+The cause is `C:`. It reached **0.41 GB free** of 237.7 GB. WSL2 keeps its virtual disk and
+its swap file there, and loading the 25.9M-row attempt log needs roughly 1.8 GB resident, so
+the VM cannot grow into the space it needs.
+
+Clearing `%LOCALAPPDATA%\Temp` and the stale Windows `uv` cache recovered 2.2 GB, taking `C:`
+to 2.61 GB. **That was still not enough** — the fit crashed WSL again at that level.
+
+What is left to try, in order of safety:
+
+1. Compact the Ubuntu VHDX at
+   `C:\Users\PrinceAlan\AppData\Local\wsl\{3a0f621e-...}\ext4.vhdx`. It is 4.77 GB allocated
+   against roughly 4.2 GB used inside; sparse files do not shrink when data is deleted, so
+   compacting should return the difference. Needs `wsl --shutdown` first.
+2. `Downloads` holds 1.82 GB and is Prince's to judge.
+3. A `.wslconfig` capping WSL memory and swap would reduce the pressure, at the cost of less
+   RAM for fitting.
+
+Nothing in the repository is at risk: the tree is clean, everything is pushed, and the crash
+loses only the in-progress fit. Docker, Postgres and the migration all survived, and the full
+gate passes.
 
 ## Completed phase (merged)
 
