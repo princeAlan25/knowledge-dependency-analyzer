@@ -15,6 +15,14 @@ class Settings(BaseSettings):
     # reproduced exactly from the value recorded in its result artifact.
     random_seed: int = 20260801
 
+    # The posterior at or above which a component counts as mastered, and therefore the
+    # point at which the backward walk stops looking further back. 0.95 is Corbett and
+    # Anderson's mastery criterion from the original knowledge-tracing work, used in the ACT
+    # Programming Tutor. Single-sourced here rather than written into the tracer, because it
+    # is the parameter most likely to be questioned and most likely to be varied. See
+    # ADR-0007.
+    mastery_threshold: float = Field(default=0.95, ge=0.0, le=1.0)
+
 
 @lru_cache(maxsize=1)
 def get_settings() -> Settings:

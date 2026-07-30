@@ -164,6 +164,7 @@ The reasoning, and the layer-first layout that was rejected, are recorded in
 | [0004](docs/adr/ADR-0004-development-environment.md) | Working copy inside the WSL filesystem, edited over Remote-WSL |
 | [0005](docs/adr/ADR-0005-junyi-preprocessing.md) | Junyi preprocessing: edge direction, natural key, and failing loudly on unresolvable prerequisites |
 | [0006](docs/adr/ADR-0006-problem-log-reduction.md) | Reduce the problem log off-machine; keep pyBKT and every reported number local |
+| [0007](docs/adr/ADR-0007-halt-condition-and-mastery-threshold.md) | The gap is an unmastered component whose prerequisites are mastered; threshold 0.95 |
 
 ## Features
 

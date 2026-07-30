@@ -20,7 +20,31 @@ build window.
 
 ## In flight
 
-Branch: `feature/bkt-engine`
+Branch: `feature/backward-tracer`
+Goal: Phase 3 — the diagnostic walk from a failed component to the earliest unmastered
+prerequisite.
+
+Done so far:
+- `features/backward_tracing/` — `BackwardTracer`, `TraceResult`, `TraceStep`, `Evidence`,
+  the `MasteryProvider` and `PrerequisiteSource` protocols, `TraceDepthExceededError`
+- The halt condition: the gap is an unmastered component whose direct prerequisites are all
+  mastered — the earliest thing the learner does not know but is equipped to learn. Neither
+  the first unmastered ancestor (which may rest on a hole) nor the deepest (which sends a
+  secondary learner back to counting).
+- Mastery threshold single-sourced in `Settings` at 0.95, Corbett and Anderson's criterion
+- ADR-0007 recording the halt condition, the threshold, and the pooled-parameter decision
+- 14 tests, 4 of them hypothesis property tests over random DAGs: the walk terminates and
+  never revisits, the gap is unmastered with every prerequisite mastered, the gap is always
+  the start or one of its ancestors, and tracing is deterministic
+
+Remaining: wire the tracer to real fitted parameters — including the pooled fallback for the
+308 unfittable components — and demonstrate a trace end to end on Junyi data.
+
+Awaiting: Prince's review.
+
+## Completed phase (merged)
+
+Branch: `feature/bkt-engine` — merged via PR #6, #7 and #8, CI green.
 Goal: Phase 2 — wrap pyBKT behind a `MasteryEstimator` protocol, fit per knowledge component,
 enforce the data floor.
 
