@@ -88,6 +88,26 @@ checkout and reintroduces the performance problem above.
 
 Run git from the WSL shell too, so the pre-commit hooks fire.
 
+### Data
+
+Two Junyi files are needed, and neither is committed — `data/` is git-ignored, and the
+ingestion paths checksum whatever they are given.
+
+**The exercise table** builds the prerequisite DAG. Download the 2015 Chang et al. dataset
+(PSLC DataShop, dataset 1198) and point the ingestion CLI at `junyi_Exercise_table.csv`; see
+the knowledge-graph feature section below.
+
+**The problem log** feeds the mastery engine. It is 2.49 GB across 25,925,992 rows, which
+does not fit on this machine, so it is reduced off-machine once to the five columns BKT reads
+and downloaded as Parquet — roughly a twentieth of the size. The procedure is
+[docs/runbooks/reduce-problem-log.md](docs/runbooks/reduce-problem-log.md) and the reasoning
+is [ADR-0006](docs/adr/ADR-0006-problem-log-reduction.md). Put the resulting
+`junyi_problem_log.parquet` and its `.report.json` in `backend/data/raw/`.
+
+The report artifact records the SHA-256 of both the source and the output, the row and
+cardinality counts, and the commit that produced them. Keep it: it is what ties a later
+result to an exact input.
+
 ### Verify the installation
 
 ```bash
@@ -143,6 +163,7 @@ The reasoning, and the layer-first layout that was rejected, are recorded in
 | [0003](docs/adr/ADR-0003-linux-runtime-for-pybkt.md) | Linux runtime, and a startup guard that refuses a broken pyBKT build |
 | [0004](docs/adr/ADR-0004-development-environment.md) | Working copy inside the WSL filesystem, edited over Remote-WSL |
 | [0005](docs/adr/ADR-0005-junyi-preprocessing.md) | Junyi preprocessing: edge direction, natural key, and failing loudly on unresolvable prerequisites |
+| [0006](docs/adr/ADR-0006-problem-log-reduction.md) | Reduce the problem log off-machine; keep pyBKT and every reported number local |
 
 ## Features
 

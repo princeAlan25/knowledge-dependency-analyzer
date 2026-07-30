@@ -20,7 +20,28 @@ build window.
 
 ## In flight
 
-Branch: `feature/junyi-ingestion`
+Branch: `feature/bkt-engine`
+Goal: Phase 2 — wrap pyBKT behind a `MasteryEstimator` protocol, fit per knowledge component,
+enforce the data floor.
+
+Done so far:
+- `features/mastery/problem_log.py` — streams the 2.49 GB Junyi problem log, projects the
+  five columns BKT reads, writes Parquet, reports the SHA-256 of source and output
+- `features/mastery/reduce_cli.py` — the entry point Colab invokes; writes a JSON artifact
+  naming both checksums and the producing commit
+- ADR-0006 and `docs/runbooks/reduce-problem-log.md`
+- Fixed a `.gitignore` defect: `data/raw/` contains a slash so git anchored it to the
+  repository root and it did **not** match `backend/data/raw/`. A 140 MB Parquet would have
+  been committable. Now `**/data/raw/`, verified at both depths.
+- 16 tests for the reduction; 71 in the suite
+
+Remaining: obtain the reduced Parquet, then the estimator itself.
+
+Awaiting: Prince to run the Colab reduction and download the result.
+
+## Completed phase (merged)
+
+Branch: `feature/junyi-ingestion` — merged via PR #4 and #5, CI green.
 Goal: Phase 1 — parse the Junyi exercise table into a validated prerequisite DAG, report its
 structure, and persist it.
 
@@ -39,9 +60,7 @@ Done so far:
 - Ingested the real exercise table on 2026-07-29; statistics below, ADR-0005's open question
   resolved against the data, README updated with the measured figures
 
-Remaining: nothing. The Phase 1 gate is met.
-
-Awaiting: Prince's review of the branch.
+The Phase 1 gate is met in full, against real data rather than fixtures.
 
 ## Phase 1 measured results
 
@@ -93,8 +112,19 @@ Decided 2026-07-29: the 2015 Chang et al. release, obtained by Prince from PSLC 
 
 Obtained 2026-07-29, in `C:\Users\PrinceAlan\Downloads\junyi`:
 `junyi_Exercise_table.csv` (139,957 bytes), `relationship_annotation_training.csv`,
-`relationship_annotation_testing.csv`. **`junyi_ProblemLog_original.csv` is not among them**
-and Phase 2 needs it for BKT fitting — roughly 25.9M rows, 2.6 GB decompressed.
+`relationship_annotation_testing.csv`.
+
+`junyi_ProblemLog_original.csv` (2,668,566,436 bytes, 25,925,992 rows) lives in Google Drive
+under `MyDrive/Junyi/` and **stays there**. It cannot be held locally: `C:` has 3.8 GB free
+of 237.7 GB, and the WSL virtual disk grows into that same volume despite reporting 953 GB
+available. Decided with Prince on 2026-07-29 — see ADR-0006 — that it is reduced once in
+Colab to the five columns BKT reads and downloaded as Parquet, with fitting and every
+reported number staying local on the pinned 3.11 environment.
+
+Measured on a 2,000,000-row synthetic log of the same shape: 17.7x smaller, 668 MB peak
+resident memory, 120,627 rows/s. Extrapolated to the real file that is roughly 3.6 minutes
+and about 140 MB. The synthetic rows are more repetitive than real ones, so the true output
+may be somewhat larger; the CLI reports the actual figures.
 
 The EduData mirror at `base.ustc.edu.cn` holds the same archive
 (`junyi.rar`, 1,295,551,222 bytes) and is reachable, but measured at 84–99 KB/s, roughly
@@ -275,8 +305,9 @@ That is the check that matters, since the hooks had previously only ever been ru
 
 ## Next 3 actions
 
-1. Prince reviews and merges `feature/junyi-ingestion`.
-2. Obtain `junyi_ProblemLog_original.csv`, which Phase 2 needs.
-3. Open `feature/bkt-engine` for Phase 2: wrap pyBKT behind a `MasteryEstimator` protocol,
-   fit per knowledge component, and enforce the data floor with
-   `InsufficientOpportunitiesError` rather than fitting garbage.
+1. Prince runs the Colab reduction per `docs/runbooks/reduce-problem-log.md` and puts the
+   Parquet plus its report in `backend/data/raw/`.
+2. Build the estimator: `MasteryEstimator` protocol over pyBKT, per-component fitting, and
+   the data floor raising `InsufficientOpportunitiesError` rather than fitting garbage.
+3. Reproduce a baseline AUC on Junyi and write it to `evaluation/results/` with the seed,
+   commit and preprocessing configuration. Report whatever it measures.
