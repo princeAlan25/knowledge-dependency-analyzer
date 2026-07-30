@@ -8,6 +8,7 @@ from sqlalchemy import engine_from_config, pool
 # same way api/ is for routers. A slice whose models are missing produces a silently empty
 # migration, so anything with tables belongs here.
 from kda.features.knowledge_graph import models as knowledge_graph_models  # noqa: F401
+from kda.features.mastery import models as mastery_models  # noqa: F401
 from kda.platform.config import get_settings
 from kda.platform.database import Base
 
