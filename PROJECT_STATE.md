@@ -79,6 +79,44 @@ Two things to fix before attempting this again, in order:
 Until then the stored table holds 80 fitted and 755 pooled components, which is enough to
 demonstrate the tracer but not enough for any claim about a real diagnostic path.
 
+## Phase 4 — diagnostic probes, 2026-08-01
+
+Branch `feature/diagnostic-probes`. A probe is one opportunity at one component. Junyi ships
+no item bank, so a probe **replays a real held-out attempt** rather than inventing one:
+every response reaching a posterior is an outcome a real learner produced, which keeps
+Phase 9 reproducible from the dataset alone. Authored items for the CBC sub-domain arrive in
+Phase 8 behind the same `ProbeSource` protocol. Decided with Prince on 2026-08-01.
+
+The tracer is unchanged. `ProbingMasteryProvider` satisfies the `MasteryProvider` protocol
+the tracer already depends on, so asking the learner is substituted for reading a prior
+without the traversal knowing. It probes a component until the posterior clears the
+threshold, the attempts run out, or a limit is hit — stopping early once the verdict is clear,
+which is what makes the session adaptive rather than fixed-length.
+
+### End-to-end session against real data
+
+Learner `52505`, selected as someone who answers `solving_quadratics_by_factoring` mostly
+incorrectly and has history at 99 of the 140 relevant components:
+
+| Probe budget | Visited | Probed | Probes served | Gap | Budget exhausted |
+|---|---|---|---|---|---|
+| 30 | 13 | 5 | 22 | `graphing_points_2` | no |
+| 10 | 20 | 3 | 10 | `adding_and_subtracting_radicals` | **yes** |
+
+**The budget changes the diagnosis, and that is the finding worth carrying.** With room to
+ask, the session names `graphing_points_2` — a specific, actionable gap reached through
+evidence. With a tight budget it runs out of questions, falls back to population priors, and
+walks to the same root that every cold-start learner is sent to. An under-resourced
+diagnostic does not fail loudly; it quietly degrades into the average answer.
+
+Phase 9 should measure this directly: gap-localisation accuracy against probe budget. The
+curve is more informative than any single accuracy figure, and it is the evidence for
+whatever budget the system ships with.
+
+Also visible in that session: several visited components show an unchanged posterior because
+this learner has no recorded attempts there. Real histories are sparse against a 835-component
+graph, and that sparsity is itself a constraint on how much any session can learn.
+
 ## Graph-wide trace audit, 2026-08-01 — investigated, no code change
 
 Traced all 835 components as start points against the fully fitted parameter set, with
