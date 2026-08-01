@@ -139,7 +139,19 @@ target starts at its banked 0.8090 rather than the population 0.3336, so one fur
 answer carries it over the threshold. Evidence accumulates across sessions instead of being
 thrown away, which is exactly the fix for the budget degradation Phase 4 exposed.
 
-### A real limitation, found by the same demo
+### Resolved 2026-08-01: probe ordinals now carry across sessions
+
+`ReplayProbeSource` takes `already_served`, and the offsets come straight from the Concept
+Bank, which was already recording `probes_served` per component. No new table was needed —
+the data to fix it was in the bank all along. A returning learner is now asked the next
+unseen opportunity rather than re-shown answered ones.
+
+Seven tests cover it, including that a resumed probe returns the *correct* response for its
+ordinal: replaying `[T,F,T,F,T]` from zero after three served would wrongly give `True` where
+the real fourth attempt was `False`. That is the shape of the bug — not a crash, a quietly
+wrong input.
+
+### The limitation as originally found
 
 `ReplayProbeSource` numbers probes from zero each session, so **visit 2 replays attempts that
 visit 1 already used**. The learner is being counted twice on the same evidence, which is why

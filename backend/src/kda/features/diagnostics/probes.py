@@ -8,7 +8,7 @@ reproducible from the dataset alone. Authored items for the Rwandan CBC sub-doma
 Phase 8 and plug in behind the same protocol.
 """
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Protocol
 
@@ -54,25 +54,39 @@ class ReplayProbeSource:
     `responses` holds each learner's ordered outcomes per component, as taken from the log.
     Serving them in order reproduces what that learner actually did, one opportunity at a
     time, which is exactly the evidence BKT's filter expects.
+
+    `already_served` records how many of those opportunities earlier sessions consumed.
+    Without it a returning learner is shown the same attempts again and their evidence is
+    counted twice: the posterior stays arithmetically correct while its inputs stop being
+    independent, which inflates confidence without anything appearing to go wrong. The counts
+    come from the Concept Bank, which already records `probes_served` per component.
     """
 
     def __init__(
         self,
         responses: dict[tuple[str, KnowledgeComponentId], Sequence[bool]],
+        already_served: Mapping[tuple[str, KnowledgeComponentId], int] | None = None,
     ) -> None:
         self._responses = responses
+        self._already_served = dict(already_served or {})
 
     def next_probe(
         self, student_id: str, component: KnowledgeComponentId, served: int
     ) -> Probe | None:
+        ordinal = self._offset(student_id, component) + served
         available = self._responses.get((student_id, component), ())
-        if served >= len(available):
+        if ordinal >= len(available):
             return None
-        return Probe(component=component, ordinal=served)
+        return Probe(component=component, ordinal=ordinal)
 
     def respond(self, student_id: str, probe: Probe) -> ProbeResponse:
         available = self._responses.get((student_id, probe.component), ())
         return ProbeResponse(probe=probe, correct=bool(available[probe.ordinal]))
 
-    def available(self, student_id: str, component: KnowledgeComponentId) -> int:
-        return len(self._responses.get((student_id, component), ()))
+    def remaining(self, student_id: str, component: KnowledgeComponentId) -> int:
+        """Opportunities this learner has not yet been shown."""
+        total = len(self._responses.get((student_id, component), ()))
+        return max(0, total - self._offset(student_id, component))
+
+    def _offset(self, student_id: str, component: KnowledgeComponentId) -> int:
+        return self._already_served.get((student_id, component), 0)

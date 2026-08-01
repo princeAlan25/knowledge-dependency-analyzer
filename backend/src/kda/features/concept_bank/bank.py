@@ -73,6 +73,20 @@ def entries_from_session(
     )
 
 
+def probes_already_served(
+    banked: Mapping[KnowledgeComponentId, ConceptBankEntry],
+) -> dict[tuple[str, KnowledgeComponentId], int]:
+    """How many opportunities each banked component has already consumed.
+
+    Handed to `ReplayProbeSource` so a returning learner is asked something new rather than
+    re-shown attempts whose evidence is already in their prior. Without this the same
+    responses are counted twice and confidence inflates silently.
+    """
+    return {
+        (entry.student_id, component): entry.probes_served for component, entry in banked.items()
+    }
+
+
 def seed_priors(
     parameters: Mapping[KnowledgeComponentId, BktParameters],
     banked: Mapping[KnowledgeComponentId, ConceptBankEntry],
