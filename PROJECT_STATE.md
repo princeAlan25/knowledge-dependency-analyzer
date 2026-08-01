@@ -46,11 +46,49 @@ Done so far:
   and can always say which kind of evidence a verdict rests on
 - 12 further tests; 127 in the suite, no skips
 
-Remaining: **run the fit and demonstrate a real trace.** Blocked, see below.
+- Fit run and a real trace demonstrated on 2026-08-01; see *First real trace* below
 
-Awaiting: disk space on `C:`, then Prince's review.
+Remaining: the **full** fit over all 527 fittable components, roughly 55 minutes. Only 80 are
+fitted so far, so the trace above is driven by topology rather than by evidence.
 
-## BLOCKER: WSL crashes for want of disk space on C:
+Awaiting: Prince's review.
+
+## First real trace, 2026-08-01
+
+Ran end to end against the Junyi graph with 835 components stored (80 fitted, 755 pooled)
+and the threshold at 0.95.
+
+Starting from `solving_quadratics_by_factoring`, which has **139 ancestors**:
+
+| Learner | Visited | Gap |
+|---|---|---|
+| Cold start, no responses | **20 of 140** | `adding_and_subtracting_radicals` |
+| Mastered the fitted arithmetic | **5** | `multiplying_expressions_0.5` |
+
+This answers the question the graph statistics raised. The halt condition prunes hard: a
+learner facing 139 candidate gaps is assessed at 20 components, and one with demonstrated
+mastery at 5. That is a tolerable diagnostic session rather than an interrogation, and it is
+the argument for the whole approach made concrete.
+
+The audit trail reads as intended, each step carrying its posterior and whether the estimate
+was fitted or pooled:
+
+```
+solving_quadratics_by_factoring p=0.4942 [pooled] NOT mastered
+  factoring_polynomials_1 p=0.4942 [pooled] NOT mastered
+    multiplying_expressions_1 p=0.4942 [pooled] NOT mastered
+      multiplying_expressions_0.5 p=0.4942 [pooled] NOT mastered
+        adding_and_subtracting_polynomials p=0.6380 [fitted] NOT mastered
+```
+
+**Caveat, and it is a large one.** Only 80 of 835 components are fitted, so most posteriors
+in that trace are the pooled prior of 0.4942 and the walk is being driven by graph topology
+rather than by evidence about a learner. This demonstrates the mechanism, not a clinically
+meaningful path. The full fit over all 527 fittable components takes roughly 55 minutes and
+has not been run; until it is, no claim should be made about the depth or identity of a real
+gap.
+
+## RESOLVED: WSL crashed for want of disk space on C:
 
 `uv run python -m kda.features.mastery.fit_cli` cannot complete. WSL2 terminates mid-run
 with `Wsl/Service/0x80072746`, taking the whole VM with it. This is not the program failing:
@@ -73,9 +111,13 @@ What is left to try, in order of safety:
 3. A `.wslconfig` capping WSL memory and swap would reduce the pressure, at the cost of less
    RAM for fitting.
 
-Nothing in the repository is at risk: the tree is clean, everything is pushed, and the crash
-loses only the in-progress fit. Docker, Postgres and the migration all survived, and the full
-gate passes.
+Nothing in the repository was at risk: the tree stayed clean, everything was pushed, and the
+crash lost only the in-progress fit.
+
+**Resolved on 2026-08-01.** `C:` now reports 37 GB free, so the fit runs. Compacting the
+VHDX was attempted and is not possible from here — `diskpart` requires elevation — but it
+proved unnecessary. Keep an eye on this: the frontend toolchain in Phase 7 will want space
+again, and the failure mode is the whole Linux VM dying rather than a clean error.
 
 ## Completed phase (merged)
 
