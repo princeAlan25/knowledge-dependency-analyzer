@@ -1,7 +1,4 @@
-from collections.abc import Iterator
-
 import pytest
-from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from kda.domain import KnowledgeComponentId, Probability
@@ -15,7 +12,6 @@ from kda.features.mastery.repository import (
     StoredParameters,
     pool_parameters,
 )
-from kda.platform.database import Base, get_engine
 
 
 def parameters(prior: float, learns: float, guesses: float, slips: float) -> BktParameters:
@@ -110,14 +106,9 @@ def test_responses_move_the_posterior() -> None:
 @pytest.mark.requires_database
 class TestPersistence:
     @pytest.fixture
-    def session(self) -> Iterator[Session]:
-        engine = get_engine()
-        Base.metadata.create_all(engine)
-        with Session(engine) as open_session:
-            yield open_session
-            open_session.rollback()
-        with engine.begin() as connection:
-            connection.execute(text("TRUNCATE bkt_parameters"))
+    def session(self, db_session: Session) -> Session:
+        """The throwaway test database, never the working one. See backend/conftest.py."""
+        return db_session
 
     def test_parameters_round_trip(self, session: Session) -> None:
         repository = SqlAlchemyMasteryParameterRepository(session)

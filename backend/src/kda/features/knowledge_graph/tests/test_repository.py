@@ -1,14 +1,10 @@
-from collections.abc import Iterator
-
 import pytest
-from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from kda.domain import KnowledgeComponentId
 from kda.features.knowledge_graph import ExerciseTable, JunyiExercise
 from kda.features.knowledge_graph.models import KnowledgeComponentRow, PrerequisiteEdgeRow
 from kda.features.knowledge_graph.repository import SqlAlchemyKnowledgeGraphRepository
-from kda.platform.database import Base, get_engine
 
 pytestmark = pytest.mark.requires_database
 
@@ -28,16 +24,9 @@ def store(repository: SqlAlchemyKnowledgeGraphRepository, *exercises: JunyiExerc
 
 
 @pytest.fixture
-def session() -> Iterator[Session]:
-    engine = get_engine()
-    # The schema is created directly rather than through Alembic so the test does not depend
-    # on migration history; the migration itself is exercised by `alembic upgrade head`.
-    Base.metadata.create_all(engine)
-    with Session(engine) as open_session:
-        yield open_session
-        open_session.rollback()
-    with engine.begin() as connection:
-        connection.execute(text("TRUNCATE prerequisite_edge, knowledge_component CASCADE"))
+def session(db_session: Session) -> Session:
+    """The throwaway test database, never the working one. See backend/conftest.py."""
+    return db_session
 
 
 def test_round_trips_components_and_edges(session: Session) -> None:
