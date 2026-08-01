@@ -79,6 +79,55 @@ Two things to fix before attempting this again, in order:
 Until then the stored table holds 80 fitted and 755 pooled components, which is enough to
 demonstrate the tracer but not enough for any claim about a real diagnostic path.
 
+## Phase 5 — Concept Bank, 2026-08-01
+
+Branch `feature/concept-bank`. Migration `edc29892e551` adds `concept_bank_entry`, keyed by
+(learner, component), holding the posterior, the mastery verdict, how many probes produced it,
+and whether the parameters behind it were fitted or pooled.
+
+Two rules make it a record rather than a cache:
+
+- **Only probed components are banked.** An assessment that served no probes still carries the
+  population prior, so storing it would manufacture a record of knowledge nobody demonstrated.
+- **Seeding replaces only `P(L0)`.** Learn, guess and slip describe the component and the
+  population; rewriting them from one learner's handful of observations would be fitting a
+  model to one person.
+
+### The gate: a returning learner starts better off
+
+Learner `52505`, target `solving_quadratics_by_factoring`, probe budget 10 both times:
+
+| Visit | Visited | Probes | Budget exhausted | Gap |
+|---|---|---|---|---|
+| 1, nothing banked | 20 | 10 | **yes** | `adding_and_subtracting_radicals` |
+| 2, priors seeded | 1 | 1 | no | none — reads as mastered |
+
+Three components were banked from visit 1 — the only three actually probed. On return the
+target starts at its banked 0.8090 rather than the population 0.3336, so one further correct
+answer carries it over the threshold. Evidence accumulates across sessions instead of being
+thrown away, which is exactly the fix for the budget degradation Phase 4 exposed.
+
+### A real limitation, found by the same demo
+
+`ReplayProbeSource` numbers probes from zero each session, so **visit 2 replays attempts that
+visit 1 already used**. The learner is being counted twice on the same evidence, which is why
+a single probe was enough to tip the verdict. The posterior is arithmetically right given its
+inputs, but the inputs are not independent.
+
+Nothing in the bank fixes this: it needs the probe source to know which opportunities a
+learner has already been served. That is a small change — carry served ordinals per (learner,
+component) — but it must be made before Phase 9 measures anything, or a returning-learner
+study would report accuracy inflated by double-counted evidence.
+
+Recorded rather than fixed now because it belongs with the session persistence Phase 6 will
+need anyway.
+
+### Not built yet
+
+The signed JSON export/import mock between two instances. The charter scopes it as a mock and
+lists it first in the order of sacrifice if time runs short; the persistence and seeding above
+are the parts the thesis argument rests on.
+
 ## Phase 4 — diagnostic probes, 2026-08-01
 
 Branch `feature/diagnostic-probes`. A probe is one opportunity at one component. Junyi ships
