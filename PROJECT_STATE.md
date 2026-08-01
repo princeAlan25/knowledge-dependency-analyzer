@@ -1,11 +1,17 @@
 # Project State
 
-**Last updated:** 2026-07-29  **Commit:** `main` is a08a076  **Days to feature freeze (Aug 27):** 29  **Days to deadline (Aug 31):** 33
+**Last updated:** 2026-08-01  **Commit:** `main` is e06ec3e  **Days to feature freeze (Aug 27):** 26  **Days to deadline (Aug 31):** 30
 
 ## Phase
 
-Phase 1 of 10 — Junyi ingestion and the prerequisite DAG. Three days ahead of the Aug 1
-build window.
+Phases 0 through 6 complete and merged, through PR #17. Phase 7 (frontend), Phase 8 (CBC
+bootstrapping), Phase 9 (two of three studies outstanding) and Phase 10 (thesis artifacts)
+remain.
+
+The plan had Phase 6 landing around 15 August. It landed on the 1st.
+
+Current state of the tree: 159 tests green, `ruff` and `mypy --strict` clean, migrations
+reversible, `main` the only branch, working tree clean.
 
 ## Complete
 
@@ -20,64 +26,31 @@ build window.
 
 ## In flight
 
-Branch: `feature/backward-tracer`
-Goal: Phase 3 — the diagnostic walk from a failed component to the earliest unmastered
-prerequisite.
+Nothing. `main` is the only branch and the tree is clean.
 
-Done so far:
-- `features/backward_tracing/` — `BackwardTracer`, `TraceResult`, `TraceStep`, `Evidence`,
-  the `MasteryProvider` and `PrerequisiteSource` protocols, `TraceDepthExceededError`
-- The halt condition: the gap is an unmastered component whose direct prerequisites are all
-  mastered — the earliest thing the learner does not know but is equipped to learn. Neither
-  the first unmastered ancestor (which may rest on a hole) nor the deepest (which sends a
-  secondary learner back to counting).
-- Mastery threshold single-sourced in `Settings` at 0.95, Corbett and Anderson's criterion
-- ADR-0007 recording the halt condition, the threshold, and the pooled-parameter decision
-- 14 tests, 4 of them hypothesis property tests over random DAGs: the walk terminates and
-  never revisits, the gap is unmastered with every prerequisite mastered, the gap is always
-  the start or one of its ancestors, and tracing is deterministic
+The sections below record each phase as it landed, newest first. They are a log rather than a
+plan; the plan is *Next 3 actions* at the end.
 
-- `features/mastery/models.py`, `repository.py`, `provider.py`, `fit_cli.py` and migration
-  `39b5e7fd0590` — fitted parameters persisted to `bkt_parameters`, with database
-  CHECK constraints refusing a degenerate set (guess + slip >= 1) as a second line of defence
-  behind the estimator, and `StoredParameterMasteryProvider` supplying the tracer
-- Pooled fallback implemented: components the data cannot support are stored with the mean of
-  every fitted set and marked `pooled`, so the tracer has an entry for every graph component
-  and can always say which kind of evidence a verdict rests on
-- 12 further tests; 127 in the suite, no skips
+## Known weakness: fit_cli persists once at the end, so an interrupted run loses everything
 
-- Fit run and a real trace demonstrated on 2026-08-01; see *First real trace* below
+An earlier attempt at the full fit reached **341 of 527** components over roughly an hour and
+was then killed with the process, not by the program. Because `fit_cli` accumulates every
+parameter set in memory and calls `replace_all` once at the very end, all 341 fits were lost.
 
-Remaining: the **full** fit over all 527 fittable components, roughly 55 minutes. Only 80 are
-fitted so far, so the trace above is driven by topology rather than by evidence.
+**The full fit has since succeeded** — 835 components stored (527 fitted, 308 pooled) in 45.9
+minutes, and again in 17.9 minutes on a warm cache with identical pooled parameters. The
+completeness check passed: `sum(opportunities)` across the stored components equals
+25,925,992, exactly the row count in the reduction report. So this is a fragility, not an
+outstanding failure.
 
-Awaiting: Prince's review.
+It is still worth fixing, because a run of that length will be interrupted again:
 
-## DEFECT: fit_cli persists once at the end, so an interrupted run loses everything
-
-The full fit was attempted on 2026-08-01 with 34 GB free. It fitted **341 of 527** components
-over roughly an hour and then died without writing the summary line or its return code — the
-WSL process was killed, not the program. Because `fit_cli` accumulates every parameter set in
-memory and calls `replace_all` once at the very end, **all 341 fits were lost** and the table
-still holds the 80 from the bounded run.
-
-Disk fell from 34 GB to 24 GB during the run, so WSL consumed about 10 GB while fitting. Disk
-was not exhausted this time, which points at memory pressure growing the swap file rather
-than at the earlier out-of-space failure. Something in the loop is not releasing memory
-across 341 pyBKT fits; the parameters themselves are tiny, so the leak is in the observation
-frames or the model objects.
-
-Two things to fix before attempting this again, in order:
-
-1. **Persist incrementally.** Fit in batches of roughly 25 and upsert each batch, so an
-   interrupted run keeps its progress and can resume. `replace_all` needs to become an
-   upsert, or the CLI needs a `--resume` that skips components already stored.
-2. **Release memory between fits.** Drop the observation frame and the pyBKT model at the end
-   of each iteration and confirm resident memory is flat across a few hundred fits before
-   running the full set again.
-
-Until then the stored table holds 80 fitted and 755 pooled components, which is enough to
-demonstrate the tracer but not enough for any claim about a real diagnostic path.
+1. **Persist incrementally.** Fit in batches and upsert each, so an interrupted run keeps its
+   progress. `replace_all` becomes an upsert, or the CLI grows a `--resume` that skips
+   components already stored.
+2. **Check memory across the loop.** The killed run coincided with WSL consuming roughly
+   10 GB. Whether that was a leak across pyBKT fits or ordinary swap growth was never
+   established, and it should be measured before assuming the successful runs were not luck.
 
 ## Phase 6 — HTTP API, 2026-08-01
 
@@ -799,17 +772,23 @@ That is the check that matters, since the hooks had previously only ever been ru
 
 ## Next 3 actions
 
-1. **Phase 4 — diagnostic probes.** Select and serve a probe at each visited component, feed
-   the response into the posterior, and decide continue-or-halt. This is what replaces the
-   population priors that currently dominate cold-start traces with evidence about a person,
-   and the `pooled` markers already carried in each trace step mark where it matters most.
-   Junyi ships no item bank, so how a probe is represented and where its items come from is
-   the first design question.
-2. **Phase 5 — Concept Bank.** Persist confirmed masteries per learner and seed `P(L0)` from
-   them on return, plus the signed JSON export/import mock.
-3. **Phase 6 — HTTP API**, at which point `structlog` needs real configuration in `platform/`
-   and the slices get their thin routers.
+1. **Phase 9, study 2 — gap-localisation accuracy.** Simulate learners with an injected known
+   missing prerequisite and measure how often the tracer names exactly that component, plus
+   mean probes to halt. Report it **against probe budget** rather than as a single number:
+   Phase 4 showed the budget changes the diagnosis, and the curve is the evidence for whatever
+   budget the system ships with. Two constraints found earlier and easy to forget: simulated
+   learners must be given varied response histories, or the study measures graph topology
+   while appearing to measure diagnostic accuracy; and results should separate components
+   whose parameters were fitted from those that are pooled, since a verdict resting on pooled
+   parameters is a weaker claim.
+2. **Re-demonstrate the served-ordinals fix end to end.** It is covered by seven unit tests
+   but the returning-learner run that originally exposed the double-counting has not been
+   repeated against real data to confirm the numbers move as expected.
+3. **Phase 7 — frontend.** The teacher dashboard is the demo, and it now has real results to
+   render rather than placeholders.
 
-Standing constraint: feature freeze is 27 August, and Phases 7 through 10 (frontend, CBC
-bootstrapping, evaluation harness, thesis artifacts) all sit after this point. Phase 9 must
-not be sacrificed.
+Deferred deliberately: the Concept Bank's signed JSON export/import mock, which the charter
+scopes as a mock and places first in the order of sacrifice.
+
+Standing constraint: feature freeze is 27 August. Phase 8 (CBC bootstrapping, the original
+contribution) and Phase 10 (thesis artifacts) also remain. Phase 9 must not be sacrificed.
