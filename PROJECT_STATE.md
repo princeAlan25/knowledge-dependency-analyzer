@@ -79,6 +79,38 @@ Two things to fix before attempting this again, in order:
 Until then the stored table holds 80 fitted and 755 pooled components, which is enough to
 demonstrate the tracer but not enough for any claim about a real diagnostic path.
 
+## Phase 6 — HTTP API, 2026-08-01
+
+Branch `feature/http-api`. `kda/api/main.py` is a composition root and nothing else: it wires
+routers, error handlers and logging, so the whole HTTP surface is readable in one short file
+and a slice can be removed by deleting one line.
+
+- `POST /api/v1/traces` returns the gap together with every step, its posterior, and whether
+  the evidence behind it was fitted or pooled. The explanation is part of the response rather
+  than something a caller has to reconstruct.
+- `GET /health` reports the mastery backend, and startup refuses to serve on a pyBKT build
+  whose EM produces NaN, per ADR-0003.
+- `kda/api/errors.py` is the single place that maps domain errors to status codes. Slices
+  raise their own exceptions and know nothing about HTTP. `InsufficientOpportunitiesError` is
+  422 rather than 500: the request is well formed, but the data cannot support the estimate,
+  and that is a fact about the dataset the caller should see. `MasteryBackendError` is 503.
+- `kda/platform/logging.py` configures `structlog` at last — JSON when not attached to a
+  terminal, human-readable when someone is watching. The tracer's log is the audit trail, so
+  it has to be machine-readable in production.
+
+Verified against the running application, not only the test client: `/health` reports
+`compiled`, a real trace for learner 52505 returns `adding_and_subtracting_radicals` after 20
+components with per-step posteriors, and an unknown component returns 404 rather than 500.
+
+The OpenAPI document is asserted in a test rather than assumed accurate, since the charter
+asks for it to be correct.
+
+### Not built yet in this phase
+
+Routers for the other slices. Only backward tracing is exposed, because it is the one the
+frontend needs first and the one the demo turns on. Diagnostics, the Concept Bank and the
+graph itself still have no HTTP surface.
+
 ## Phase 5 — Concept Bank, 2026-08-01
 
 Branch `feature/concept-bank`. Migration `edc29892e551` adds `concept_bank_entry`, keyed by

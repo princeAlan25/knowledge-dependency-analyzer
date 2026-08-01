@@ -28,6 +28,9 @@ dependencies = [
     "pyarrow==18.1.0",
     "scikit-learn==1.7.2",
     "pyBKT==1.4.1",
+    # Used by fastapi's TestClient. Exact, like everything else here, so a clean checkout
+    # resolves the same tree.
+    "httpx==0.28.1",
 ]
 
 [dependency-groups]
