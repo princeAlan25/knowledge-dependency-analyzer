@@ -79,6 +79,64 @@ Two things to fix before attempting this again, in order:
 Until then the stored table holds 80 fitted and 755 pooled components, which is enough to
 demonstrate the tracer but not enough for any claim about a real diagnostic path.
 
+## Graph-wide trace audit, 2026-08-01 — investigated, no code change
+
+Traced all 835 components as start points against the fully fitted parameter set, with
+cold-start learners.
+
+| | |
+|---|---|
+| Mean components visited | 14.7 |
+| Median | 13 |
+| Maximum | 41 |
+| Starts already mastered (no gap) | 12 |
+| Distinct gaps named | 101 |
+
+The halt condition holds up across the whole graph, not just the three components sampled
+earlier: a median of 13 assessments against ancestor counts reaching 211.
+
+**But the gaps concentrate sharply.** Two components absorb two thirds of all traces:
+
+| Gap | Traces | Share | Root? |
+|---|---|---|---|
+| `writing_and_interpreting_decimals` | 359 | 43.0% | yes |
+| `adding_and_subtracting_radicals` | 198 | 23.7% | yes |
+| `multiplication_0.5` | 39 | 4.7% | no |
+
+This was investigated as a possible defect and is not one. Every learner traced here is
+cold-start, so each posterior is that component's population `P(L0)` and the walk is fully
+determined by topology plus priors. Two low-prior roots reachable from most of the graph will
+therefore absorb most walks. It is the correct answer to "what would you diagnose knowing
+nothing about this person", and it is precisely what Phase 4's probes exist to replace.
+
+`adding_and_subtracting_radicals` is a root only because ADR-0005 removed its single
+prerequisite to break the radicals three-cycle. The direction chosen there is supported by
+the dataset's own annotators, who place it before `simplifying_radicals` at 7.56 of 9, so the
+edge removal stands. What is new is the measurement of its reach: that one preprocessing
+decision determines the endpoint of nearly a quarter of all cold-start traces, which is worth
+stating whenever the cycle-breaking is defended.
+
+**Consequence for Phase 9, recorded now so it is not discovered late.** The gap-localisation
+study must give its simulated learners varied response histories. Simulated learners with no
+responses would produce a study measuring graph topology rather than diagnostic accuracy, and
+the resulting number would look like a result while meaning nothing.
+
+## Fixed: the test suite was destroying the working database, 2026-08-01
+
+`pytest` wiped all 835 rows out of `bkt_parameters`, discarding a 46-minute fit. The
+database-backed tests truncated their tables in teardown and were pointed at the **working**
+database, so any run of the suite destroyed real data. It would have done the same during a
+live demo.
+
+`backend/conftest.py` now creates a throwaway `kda_test` database for the session, runs every
+database-backed test against it, truncates between cases there, and drops it at the end. The
+working database is never touched.
+
+Verified rather than assumed: a canary row was inserted into `bkt_parameters`, the full suite
+run, and the row was still present afterwards with no `kda_test` database left behind.
+
+The lesson generalises beyond this project: a test that truncates must own its database.
+
 ## Full fit and data-completeness verification, 2026-08-01
 
 The whole graph is now fitted. `fit_cli` ran to completion in **45.9 minutes**, storing all
@@ -610,9 +668,17 @@ That is the check that matters, since the hooks had previously only ever been ru
 
 ## Next 3 actions
 
-1. Prince runs the Colab reduction per `docs/runbooks/reduce-problem-log.md` and puts the
-   Parquet plus its report in `backend/data/raw/`.
-2. Build the estimator: `MasteryEstimator` protocol over pyBKT, per-component fitting, and
-   the data floor raising `InsufficientOpportunitiesError` rather than fitting garbage.
-3. Reproduce a baseline AUC on Junyi and write it to `evaluation/results/` with the seed,
-   commit and preprocessing configuration. Report whatever it measures.
+1. **Phase 4 — diagnostic probes.** Select and serve a probe at each visited component, feed
+   the response into the posterior, and decide continue-or-halt. This is what replaces the
+   population priors that currently dominate cold-start traces with evidence about a person,
+   and the `pooled` markers already carried in each trace step mark where it matters most.
+   Junyi ships no item bank, so how a probe is represented and where its items come from is
+   the first design question.
+2. **Phase 5 — Concept Bank.** Persist confirmed masteries per learner and seed `P(L0)` from
+   them on return, plus the signed JSON export/import mock.
+3. **Phase 6 — HTTP API**, at which point `structlog` needs real configuration in `platform/`
+   and the slices get their thin routers.
+
+Standing constraint: feature freeze is 27 August, and Phases 7 through 10 (frontend, CBC
+bootstrapping, evaluation harness, thesis artifacts) all sit after this point. Phase 9 must
+not be sacrificed.
