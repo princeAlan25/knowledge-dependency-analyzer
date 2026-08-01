@@ -3,6 +3,8 @@ from logging.config import fileConfig
 from alembic import context
 from sqlalchemy import engine_from_config, pool
 
+from kda.features.concept_bank import models as concept_bank_models  # noqa: F401
+
 # Autogenerate only sees tables whose modules have been imported. Each feature slice
 # registers its own below, which makes this file the composition root for the schema in the
 # same way api/ is for routers. A slice whose models are missing produces a silently empty
