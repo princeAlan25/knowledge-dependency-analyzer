@@ -53,6 +53,75 @@ fitted so far, so the trace above is driven by topology rather than by evidence.
 
 Awaiting: Prince's review.
 
+## DEFECT: fit_cli persists once at the end, so an interrupted run loses everything
+
+The full fit was attempted on 2026-08-01 with 34 GB free. It fitted **341 of 527** components
+over roughly an hour and then died without writing the summary line or its return code — the
+WSL process was killed, not the program. Because `fit_cli` accumulates every parameter set in
+memory and calls `replace_all` once at the very end, **all 341 fits were lost** and the table
+still holds the 80 from the bounded run.
+
+Disk fell from 34 GB to 24 GB during the run, so WSL consumed about 10 GB while fitting. Disk
+was not exhausted this time, which points at memory pressure growing the swap file rather
+than at the earlier out-of-space failure. Something in the loop is not releasing memory
+across 341 pyBKT fits; the parameters themselves are tiny, so the leak is in the observation
+frames or the model objects.
+
+Two things to fix before attempting this again, in order:
+
+1. **Persist incrementally.** Fit in batches of roughly 25 and upsert each batch, so an
+   interrupted run keeps its progress and can resume. `replace_all` needs to become an
+   upsert, or the CLI needs a `--resume` that skips components already stored.
+2. **Release memory between fits.** Drop the observation frame and the pyBKT model at the end
+   of each iteration and confirm resident memory is flat across a few hundred fits before
+   running the full set again.
+
+Until then the stored table holds 80 fitted and 755 pooled components, which is enough to
+demonstrate the tracer but not enough for any claim about a real diagnostic path.
+
+## Full fit and data-completeness verification, 2026-08-01
+
+The whole graph is now fitted. `fit_cli` ran to completion in **45.9 minutes**, storing all
+**835 components: 527 fitted, 308 pooled**.
+
+**Every row of the log is accounted for.** Summing `opportunities` across the stored
+components gives **25,925,992**, exactly the row count in the reduction report. No attempt
+was silently dropped between the 2.49 GB source CSV, the Parquet, the in-memory attempt log,
+and the database.
+
+| Check | Result |
+|---|---|
+| Opportunities summed from the database | 25,925,992 |
+| Rows in the reduced log | 25,925,992 |
+| Graph components / stored rows | 835 / 835 |
+| Degenerate parameter sets stored | 0 (the schema forbids them) |
+| Fitted parameters pinned at a bound | 0 |
+
+Pooled parameters over the 527 fitted sets: `prior=0.4901 learns=0.1326 guesses=0.3075
+slips=0.1362`.
+
+### Traces against the fully fitted graph
+
+Cold-start learners, so each posterior is that component's fitted P(L0):
+
+| Failed component | Ancestors | Visited | Fitted evidence | Gap |
+|---|---|---|---|---|
+| `solving_quadratics_by_factoring` | 139 | 20 | 16 of 20 | `adding_and_subtracting_radicals` |
+| `chain_rule_1` | 211 | 13 | 8 of 13 | `adding_and_subtracting_radicals` |
+| `multiplying_and_dividing_negative_numbers` | 66 | 17 | 15 of 17 | `writing_and_interpreting_decimals` |
+
+`chain_rule_1` is the striking one: 211 candidate gaps reduced to 13 assessments. The walk is
+now driven by real per-component posteriors ranging from 0.25 to 0.77 rather than by a
+uniform prior, so the pruning reflects evidence rather than topology alone.
+
+Two observations worth carrying forward. First, `adding_and_subtracting_radicals` is a root
+in the pruned graph — the cycle-breaking edge in ADR-0005 removed its only prerequisite — so
+it terminates any walk that reaches it, which is why two different targets land there.
+Whether that is pedagogically right deserves a look before the evaluation leans on it.
+Second, a cold-start learner is diagnosed from population priors alone; these numbers
+describe the model's default posture, not any individual, and Phase 4's probes are what
+replace that with evidence about a person.
+
 ## First real trace, 2026-08-01
 
 Ran end to end against the Junyi graph with 835 components stored (80 fitted, 755 pooled)
