@@ -11,9 +11,10 @@ from contextlib import asynccontextmanager
 import structlog
 from fastapi import FastAPI
 
-from kda.api.dependencies import get_graph, get_tracer
+from kda.api.dependencies import get_bank_reader, get_graph, get_tracer_factory
 from kda.api.errors import register_error_handlers
 from kda.features.backward_tracing.router import build_router as build_backward_tracing_router
+from kda.features.concept_bank.router import build_router as build_concept_bank_router
 from kda.features.knowledge_graph.router import build_router as build_knowledge_graph_router
 from kda.features.mastery import verify_mastery_backend
 from kda.platform.logging import configure_logging
@@ -44,8 +45,9 @@ def create_app() -> FastAPI:
         lifespan=lifespan,
     )
     register_error_handlers(app)
-    app.include_router(build_backward_tracing_router(get_tracer), prefix=API_PREFIX)
+    app.include_router(build_backward_tracing_router(get_tracer_factory), prefix=API_PREFIX)
     app.include_router(build_knowledge_graph_router(get_graph), prefix=API_PREFIX)
+    app.include_router(build_concept_bank_router(get_bank_reader), prefix=API_PREFIX)
 
     @app.get("/health", tags=["operations"], summary="Liveness and mastery backend check")
     def health() -> dict[str, str]:
