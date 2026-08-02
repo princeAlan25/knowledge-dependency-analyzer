@@ -44,7 +44,7 @@ def provider_for(
     return ProbingMasteryProvider(
         stored={kc(n): stored(n, p) for n, p in priors.items()},
         pooled=parameters(0.4),
-        probes=ReplayProbeSource(responses),  # type: ignore[arg-type]
+        probes=ReplayProbeSource(responses),
         threshold=THRESHOLD,
         student_id="s1",
         **kwargs,

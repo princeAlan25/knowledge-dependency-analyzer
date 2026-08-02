@@ -23,6 +23,12 @@ class Settings(BaseSettings):
     # ADR-0007.
     mastery_threshold: float = Field(default=0.95, ge=0.0, le=1.0)
 
+    # A verdict resting on parameters below this discriminability is reported as weak. The
+    # walk is not changed by it. 0.6 is the edge of the guess <= 0.30, slip <= 0.10 region the
+    # BKT literature treats as interpretable, not a value tuned to any result here. See
+    # ADR-0008 and the constant in features/backward_tracing/tracer.py.
+    weak_discriminability: float = Field(default=0.6, ge=0.0, le=1.0)
+
 
 @lru_cache(maxsize=1)
 def get_settings() -> Settings:

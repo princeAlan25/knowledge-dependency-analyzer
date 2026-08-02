@@ -7,7 +7,7 @@ import structlog
 from kda.features.knowledge_graph.graph import GraphStatistics, PrerequisiteGraph
 from kda.features.knowledge_graph.junyi import ExerciseTable, read_exercise_table
 from kda.features.knowledge_graph.preprocessing import ExcludedEdge, apply_exclusions
-from kda.features.knowledge_graph.repository import KnowledgeGraphRepository
+from kda.features.knowledge_graph.repository import KnowledgeGraphWriter
 
 logger = structlog.get_logger(__name__)
 
@@ -37,7 +37,7 @@ def build_graph(exercise_table_path: Path) -> tuple[PrerequisiteGraph, Ingestion
 
 def ingest_exercise_table(
     exercise_table_path: Path,
-    repository: KnowledgeGraphRepository,
+    repository: KnowledgeGraphWriter,
 ) -> IngestionReport:
     """Parse, validate as a DAG, then persist. Nothing is written if validation fails."""
     prepared = _prepare(exercise_table_path)

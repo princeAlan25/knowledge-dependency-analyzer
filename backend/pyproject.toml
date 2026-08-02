@@ -42,6 +42,9 @@ dev = [
     "hypothesis==6.123.2",
     "pre-commit==4.0.1",
     "pandas-stubs==2.2.3.241126",
+    # ADR-0001's slice boundaries were conventions checked by review until the API was found
+    # reaching into knowledge_graph's ORM models. Five slices in, review is not catching it.
+    "import-linter==2.1",
 ]
 
 [build-system]
@@ -122,3 +125,99 @@ markers = [
 
 [tool.coverage.run]
 source = ["src/kda"]
+
+# ADR-0001's boundary rules, enforced rather than reviewed. Run with `lint-imports`.
+[tool.importlinter]
+root_package = "kda"
+include_external_packages = false
+
+[[tool.importlinter.contracts]]
+name = "Nothing below a composition root imports one"
+type = "layers"
+# `kda.api` and `kda.cli` are siblings: both assemble slices, neither may import the other.
+layers = ["kda.api | kda.cli", "kda.features", "kda.platform", "kda.domain"]
+containers = []
+exhaustive = false
+
+[[tool.importlinter.contracts]]
+name = "backward_tracing reaches no other slice's router or repository"
+type = "forbidden"
+# Direct imports only. ADR-0001 forbids reaching *into* another slice, not depending on one:
+# importing a slice's public surface necessarily pulls its internals in transitively, and
+# flagging that would forbid the cross-slice access the ADR explicitly permits.
+allow_indirect_imports = true
+source_modules = ["kda.features.backward_tracing"]
+forbidden_modules = [
+    "kda.features.concept_bank.repository",
+    "kda.features.diagnostics",
+    "kda.features.knowledge_graph.repository",
+    "kda.features.knowledge_graph.router",
+    "kda.features.mastery.repository",
+]
+
+[[tool.importlinter.contracts]]
+name = "knowledge_graph reaches no other slice's router or repository"
+type = "forbidden"
+# Direct imports only. ADR-0001 forbids reaching *into* another slice, not depending on one:
+# importing a slice's public surface necessarily pulls its internals in transitively, and
+# flagging that would forbid the cross-slice access the ADR explicitly permits.
+allow_indirect_imports = true
+source_modules = ["kda.features.knowledge_graph"]
+forbidden_modules = [
+    "kda.features.backward_tracing.router",
+    "kda.features.concept_bank.repository",
+    "kda.features.diagnostics",
+    "kda.features.mastery.repository",
+]
+
+[[tool.importlinter.contracts]]
+name = "mastery reaches no other slice's router or repository"
+type = "forbidden"
+# Direct imports only. ADR-0001 forbids reaching *into* another slice, not depending on one:
+# importing a slice's public surface necessarily pulls its internals in transitively, and
+# flagging that would forbid the cross-slice access the ADR explicitly permits.
+allow_indirect_imports = true
+source_modules = ["kda.features.mastery"]
+forbidden_modules = [
+    "kda.features.backward_tracing.router",
+    "kda.features.concept_bank.repository",
+    "kda.features.diagnostics",
+    "kda.features.knowledge_graph.repository",
+    "kda.features.knowledge_graph.router",
+]
+
+[[tool.importlinter.contracts]]
+name = "diagnostics reaches no other slice's router or repository"
+type = "forbidden"
+# Direct imports only. ADR-0001 forbids reaching *into* another slice, not depending on one:
+# importing a slice's public surface necessarily pulls its internals in transitively, and
+# flagging that would forbid the cross-slice access the ADR explicitly permits.
+allow_indirect_imports = true
+source_modules = ["kda.features.diagnostics"]
+forbidden_modules = [
+    "kda.features.backward_tracing.router",
+    "kda.features.concept_bank.repository",
+    "kda.features.knowledge_graph.repository",
+    "kda.features.knowledge_graph.router",
+]
+
+[[tool.importlinter.contracts]]
+name = "concept_bank reaches no other slice's router or repository"
+type = "forbidden"
+# Direct imports only. ADR-0001 forbids reaching *into* another slice, not depending on one:
+# importing a slice's public surface necessarily pulls its internals in transitively, and
+# flagging that would forbid the cross-slice access the ADR explicitly permits.
+allow_indirect_imports = true
+source_modules = ["kda.features.concept_bank"]
+forbidden_modules = [
+    "kda.features.backward_tracing.router",
+    "kda.features.knowledge_graph.repository",
+    "kda.features.knowledge_graph.router",
+    "kda.features.mastery.repository",
+]
+
+[[tool.importlinter.contracts]]
+name = "The domain layer depends on nothing in the system"
+type = "forbidden"
+source_modules = ["kda.domain"]
+forbidden_modules = ["kda.api", "kda.features", "kda.platform"]

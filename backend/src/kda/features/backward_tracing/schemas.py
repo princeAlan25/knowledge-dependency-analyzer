@@ -14,6 +14,10 @@ class TraceStepResponse(BaseModel):
     posterior: float
     evidence: str
     mastered: bool
+    discriminability: float = Field(
+        description="P(correct | mastered) minus P(correct | not mastered) at this component"
+    )
+    weak: bool = Field(description="True when the parameters can barely tell mastery from guessing")
 
 
 class TraceResponse(BaseModel):
@@ -23,6 +27,12 @@ class TraceResponse(BaseModel):
     gap_component_id: str | None
     threshold: float
     visited: int
+    weak_verdicts: int = Field(
+        description="How many visited components were assessed on weak parameters"
+    )
+    gap_is_weak: bool = Field(
+        description="True when the named gap is itself a component the evidence cannot settle"
+    )
     steps: list[TraceStepResponse]
 
     @classmethod
@@ -34,6 +44,8 @@ class TraceResponse(BaseModel):
             gap_component_id=result.gap,
             threshold=result.threshold.value,
             visited=result.visited,
+            weak_verdicts=len(result.weak_steps),
+            gap_is_weak=result.gap_is_weak,
             steps=[
                 TraceStepResponse(
                     component_id=step.component,
@@ -41,6 +53,8 @@ class TraceResponse(BaseModel):
                     posterior=step.posterior.value,
                     evidence=step.evidence.value,
                     mastered=step.mastered,
+                    discriminability=step.discriminability.value,
+                    weak=step.weak,
                 )
                 for step in result.steps
             ],

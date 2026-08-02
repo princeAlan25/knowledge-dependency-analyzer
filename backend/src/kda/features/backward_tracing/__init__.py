@@ -5,6 +5,7 @@ from kda.features.backward_tracing.errors import (
 )
 from kda.features.backward_tracing.tracer import (
     DEFAULT_DEPTH_LIMIT,
+    DEFAULT_WEAK_DISCRIMINABILITY,
     BackwardTracer,
     Evidence,
     HaltReason,
@@ -18,6 +19,7 @@ from kda.features.backward_tracing.tracer import (
 
 __all__ = [
     "DEFAULT_DEPTH_LIMIT",
+    "DEFAULT_WEAK_DISCRIMINABILITY",
     "BackwardTracer",
     "BackwardTracingError",
     "Evidence",

@@ -70,6 +70,34 @@ def test_edges_reference_stored_components(session: Session) -> None:
     assert edge.dependent_id == "b"
 
 
+def test_the_persisted_structure_loads_back_as_a_graph(session: Session) -> None:
+    repository = SqlAlchemyKnowledgeGraphRepository(session)
+    store(repository, exercise("a"), exercise("b", "a"), exercise("c", "b"))
+
+    graph = repository.load_graph()
+
+    assert graph.components == (
+        KnowledgeComponentId("a"),
+        KnowledgeComponentId("b"),
+        KnowledgeComponentId("c"),
+    )
+    assert graph.direct_prerequisites(KnowledgeComponentId("c")) == (KnowledgeComponentId("b"),)
+    assert graph.ancestors(KnowledgeComponentId("c")) == (
+        KnowledgeComponentId("a"),
+        KnowledgeComponentId("b"),
+    )
+
+
+def test_a_graph_with_no_edges_still_loads(session: Session) -> None:
+    repository = SqlAlchemyKnowledgeGraphRepository(session)
+    repository.replace_all(exercises=(exercise("a"), exercise("b")), edges=())
+
+    graph = repository.load_graph()
+
+    assert len(graph) == 2
+    assert graph.edges == ()
+
+
 def test_only_the_edges_given_are_stored(session: Session) -> None:
     """Excluded edges are filtered upstream, so the repository must not re-derive them."""
     repository = SqlAlchemyKnowledgeGraphRepository(session)

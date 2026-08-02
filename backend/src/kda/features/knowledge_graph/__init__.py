@@ -1,4 +1,5 @@
 from kda.features.knowledge_graph.errors import (
+    ComponentNotInGraphError,
     CyclicPrerequisiteError,
     DuplicateKnowledgeComponentError,
     KnowledgeGraphError,
@@ -17,6 +18,11 @@ from kda.features.knowledge_graph.preprocessing import (
     ExclusionResult,
     apply_exclusions,
 )
+from kda.features.knowledge_graph.repository import (
+    KnowledgeGraphRepository,
+    KnowledgeGraphWriter,
+    SqlAlchemyKnowledgeGraphRepository,
+)
 from kda.features.knowledge_graph.service import (
     IngestionReport,
     build_graph,
@@ -25,6 +31,7 @@ from kda.features.knowledge_graph.service import (
 
 __all__ = [
     "EXCLUDED_EDGES",
+    "ComponentNotInGraphError",
     "CyclicPrerequisiteError",
     "DuplicateKnowledgeComponentError",
     "ExcludedEdge",
@@ -34,9 +41,12 @@ __all__ = [
     "IngestionReport",
     "JunyiExercise",
     "KnowledgeGraphError",
+    "KnowledgeGraphRepository",
+    "KnowledgeGraphWriter",
     "MalformedExerciseTableError",
     "PrerequisiteEdge",
     "PrerequisiteGraph",
+    "SqlAlchemyKnowledgeGraphRepository",
     "UnknownPrerequisiteError",
     "apply_exclusions",
     "build_graph",

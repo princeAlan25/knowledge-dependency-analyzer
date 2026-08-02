@@ -64,7 +64,7 @@ class ReplayProbeSource:
 
     def __init__(
         self,
-        responses: dict[tuple[str, KnowledgeComponentId], Sequence[bool]],
+        responses: Mapping[tuple[str, KnowledgeComponentId], Sequence[bool]],
         already_served: Mapping[tuple[str, KnowledgeComponentId], int] | None = None,
     ) -> None:
         self._responses = responses

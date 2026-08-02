@@ -51,9 +51,7 @@ def main(argv: list[str] | None = None) -> int:
     arguments = parser.parse_args(argv)
 
     if not PARQUET.is_file():
-        sys.stderr.write(
-            f"{PARQUET} is missing. See docs/runbooks/reduce-problem-log.md.\n"
-        )
+        sys.stderr.write(f"{PARQUET} is missing. See docs/runbooks/reduce-problem-log.md.\n")
         return 2
 
     log = AttemptLog.from_parquet(PARQUET, minimum_sequence=arguments.minimum_sequence)
@@ -147,16 +145,29 @@ def _dataset_provenance() -> dict[str, object]:
 
 
 def _current_commit() -> str:
+    """The commit, marked dirty when the tree carries changes that commit does not contain.
+
+    A bare SHA on a result produced from a modified working tree names code that never
+    produced it, which is worse than no SHA at all: it looks reproducible and is not.
+    """
+    head = _git("rev-parse", "HEAD")
+    if head is None:
+        return "unknown"
+    modified = _git("status", "--porcelain")
+    return f"{head}-dirty" if modified else head
+
+
+def _git(*arguments: str) -> str | None:
     try:
         completed = subprocess.run(
-            ["git", "rev-parse", "HEAD"],
+            ["git", *arguments],
             capture_output=True,
             text=True,
             check=True,
             cwd=REPOSITORY,
         )
     except (subprocess.CalledProcessError, FileNotFoundError):
-        return "unknown"
+        return None
     return completed.stdout.strip()
 
 

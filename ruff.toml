@@ -1,0 +1,8 @@
+# Ruff resolves configuration per file from the nearest config upwards, so `backend/` has
+# always been covered by its own [tool.ruff] block while `evaluation/` fell back to ruff's
+# defaults: a different line length and a much smaller rule set. That made `ruff check .`
+# and `ruff format --check .` — the gate in CLAUDE.md section 6 — mean two different things
+# in two directories. This file extends the backend's settings to everything else, so the
+# evaluation scripts that produce the thesis numbers are held to the same standard as the
+# code they exercise.
+extend = "backend/pyproject.toml"

@@ -27,6 +27,9 @@ class ConceptBankEntry:
     component: KnowledgeComponentId
     posterior: Probability
     mastered: bool
+    # On the way in, what one session served. On the way out of the repository, the running
+    # total across every session, because that total is the offset the next session starts
+    # from. The repository accumulates it rather than replacing it; see its `upsert_all`.
     probes_served: int
     evidence: Evidence
     confirmed_at: datetime
