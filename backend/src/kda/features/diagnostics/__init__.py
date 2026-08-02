@@ -12,12 +12,21 @@ from kda.features.diagnostics.session import (
     ProbingMasteryProvider,
     SessionRecord,
 )
+from kda.features.diagnostics.simulation import (
+    DEFAULT_RESPONSES_PER_COMPONENT,
+    GraphView,
+    SimulatedLearner,
+    choose_injected_gaps,
+    simulate_learner,
+)
 
 __all__ = [
     "DEFAULT_PROBES_PER_COMPONENT",
+    "DEFAULT_RESPONSES_PER_COMPONENT",
     "DEFAULT_SESSION_BUDGET",
     "ComponentAssessment",
     "DiagnosticError",
+    "GraphView",
     "NoProbesAvailableError",
     "Probe",
     "ProbeResponse",
@@ -25,4 +34,7 @@ __all__ = [
     "ProbingMasteryProvider",
     "ReplayProbeSource",
     "SessionRecord",
+    "SimulatedLearner",
+    "choose_injected_gaps",
+    "simulate_learner",
 ]
