@@ -16,8 +16,10 @@ from kda.domain import KnowledgeComponentId
 from kda.features.backward_tracing.schemas import TraceRequest, TraceResponse
 from kda.features.backward_tracing.tracer import BackwardTracer
 
+TracerFactory = Callable[[str], BackwardTracer]
 
-def build_router(tracer_provider: Callable[[], BackwardTracer]) -> APIRouter:
+
+def build_router(factory_provider: Callable[[], TracerFactory]) -> APIRouter:
     router = APIRouter(prefix="/traces", tags=["backward-tracing"])
 
     @router.post(
@@ -29,14 +31,17 @@ def build_router(tracer_provider: Callable[[], BackwardTracer]) -> APIRouter:
     )
     def create_trace(
         request: TraceRequest,
-        tracer: Annotated[BackwardTracer, Depends(tracer_provider)],
+        build_tracer: Annotated[TracerFactory, Depends(factory_provider)],
     ) -> TraceResponse:
         """POST rather than GET: a trace is a computation over a learner, not a fetched resource.
 
         Nothing is written, so it is safe to repeat; it is not idempotent in the REST sense
         only because its answer changes as the learner's evidence does.
+
+        A tracer is built per learner rather than shared, because the priors it starts from
+        are theirs. See `tracer_for` in the composition root.
         """
-        result = tracer.trace(
+        result = build_tracer(request.student_id).trace(
             student_id=request.student_id,
             failed_component=KnowledgeComponentId(request.failed_component_id),
         )

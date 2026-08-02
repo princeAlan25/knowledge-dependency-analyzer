@@ -4,9 +4,10 @@
 
 ## Phase
 
-Phases 0 through 6 complete and merged, through PR #19. Phase 9's study 2 is measured on
-branch `feature/gap-localisation-study`, not yet merged. Phase 7 (frontend), Phase 8 (CBC
-bootstrapping), Phase 9's study 3 (usability) and Phase 10 (thesis artifacts) remain.
+Phases 0 through 6 complete and merged, through PR #20, which also carried Phase 9's study 2.
+Phase 7's teacher dashboard is on branch `feature/dag-dashboard`, not yet merged. The student
+practice flow, Phase 8 (CBC bootstrapping), Phase 9's study 3 (usability) and Phase 10 (thesis
+artifacts) remain.
 
 The plan had Phase 6 landing around 15 August. It landed on the 1st.
 
@@ -31,6 +32,57 @@ rather than here, where it goes stale silently.
 
 The sections below record each phase as it landed, newest first. They are a log rather than a
 plan; the plan is *Next 3 actions* at the end.
+
+## Phase 7 (part one) — teacher dashboard, 2026-08-02
+
+Branch `feature/dag-dashboard`. Vite + React 18 + TypeScript strict, in the charter's
+layer structure, with 41 frontend tests. The student practice flow is the other half of the
+phase and is not built.
+
+### The bug it found
+
+The HTTP trace built one shared tracer from population priors, so **the API ignored the Concept
+Bank entirely**. A returning learner was told they knew nothing while the same dashboard showed
+their banked mastery beside it. Tracers are now built per learner, with priors seeded from the
+bank, which is what `kda.cli.session` already did — the two paths had silently diverged.
+
+Verified against real data: learner `131169`, who has three banked components, now visits **1**
+component and halts `all_mastered`. An unknown learner still gets the full **23**-component
+cold-start walk. Before the fix both returned the 23-component trace.
+
+### Decisions taken
+
+- **`GET /api/v1/students/{id}/mastery` returns only what was probed.** Components with no
+  learner-specific evidence are omitted, not returned at their population prior. A client
+  receiving a number for every component could not tell the two apart, and the dashboard would
+  end up painting population averages as though they were this learner's knowledge.
+- **Three node states, not two.** Not-assessed is visually distinct from assessed-and-failed,
+  and the states differ in fill, border and stroke pattern rather than hue alone, so they
+  survive greyscale printing and colour vision deficiency.
+- **Only the ancestor closure of the failed component is drawn** — the region the walk could
+  have reached. Tens of nodes rather than 835, and drawing more would misrepresent what the
+  tracer considered.
+- **The DAG layout is written, not imported.** Longest-path layering plus a barycentre
+  ordering pass, deterministic on ties, 15 tests. A layout that shifted between renders would
+  make two screenshots of one diagnosis look like two diagnoses.
+- **API responses are narrowed, not cast.** A renamed field fails at the boundary naming
+  itself, rather than travelling as `undefined` until a blank posterior appears on screen.
+- **Layer direction enforced by eslint** per layer, mirroring `lint-imports` on the backend.
+- **Node 22 LTS via nvm**, pinned in `frontend/.nvmrc` and in the CI job. Decided with Prince;
+  WSL had only a broken Windows npm shim on its PATH.
+- Vite proxies `/api` to the backend, so there is no CORS configuration in any environment.
+
+### Not covered
+
+- The student practice flow. No probe-serving HTTP endpoint exists yet either: probing happens
+  inside a trace, server-side, so an interactive session needs an API that does not exist.
+- `entities/` holds only `mastery-state`. `knowledge-component` and `student` would be empty
+  wrappers over a string today.
+- No browser-level end-to-end test. The dev server, the proxy, all three endpoints and a real
+  trace were exercised by hand and by `curl`; component behaviour is covered by vitest; nothing
+  drives an actual browser.
+- `frontend/npm.sh` exists because WSL inherits a Windows npm shim that shadows nvm's. It is a
+  workaround for this machine, not part of the design.
 
 ## Phase 9, study 2 — gap localisation measured, 2026-08-02
 
@@ -925,17 +977,18 @@ Closed on 2026-08-02:
 Everything outstanding as of 2026-08-02 was closed in the pass recorded above. What remains is
 new work, not debt.
 
-1. **Phase 7 — frontend.** The largest unstarted piece and the one whose absence would be most
-   visible at a defence. The teacher dashboard is the demo; it now has a real API to read
-   (`GET /api/v1/graph`), real mastery data to colour nodes with, and real trace paths to
-   highlight. Study 2 also gives it something honest to render that a decorated dashboard
-   would hide: which verdicts rest on parameters that cannot support them.
-2. **Phase 8 — Rwandan CBC DAG bootstrapping.** The original contribution, and the part a panel
-   will treat as the novelty claim. Untouched. Needs an LLM pairwise prompt, deduplication,
-   cycle breaking, a lecturer review screen, and an agreement statistic.
-3. **Phase 9, study 3 — usability.** System Usability Scale with 5–8 participants plus expert
+1. **Phase 8 — Rwandan CBC DAG bootstrapping.** The original contribution, and the part a panel
+   will treat as the novelty claim. Untouched, and now the largest risk on the board. Needs an
+   LLM pairwise prompt, deduplication, cycle breaking, a lecturer review screen, and an
+   agreement statistic. The review screen can reuse the dashboard's layout and API client.
+2. **Phase 9, study 3 — usability.** System Usability Scale with 5–8 participants plus expert
    review of the bootstrapped CBC DAG. Depends on Phase 8 existing and on consented
-   participants being lined up, which is lead time Prince controls and should start early.
+   participants being lined up, which is lead time Prince controls and should start now rather
+   than when Phase 8 lands.
+3. **Phase 7, part two — the student practice flow.** Needs an HTTP endpoint for serving probes
+   interactively, which does not exist: probing currently happens inside a trace, server-side.
+   Lower value than the two above, since the dashboard is the demo, and first on the charter's
+   order of sacrifice.
 
 Deferred deliberately: the Concept Bank's signed JSON export/import mock, which the charter
 scopes as a mock and places first in the order of sacrifice.

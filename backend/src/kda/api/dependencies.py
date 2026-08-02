@@ -5,13 +5,22 @@ they are loaded on first use rather than per request. `reset_state` exists so a 
 rebuild them against its own database.
 """
 
+from collections.abc import Callable, Mapping
+from dataclasses import replace
 from functools import lru_cache
 
 from kda.domain import KnowledgeComponentId, Probability
 from kda.features.backward_tracing import BackwardTracer
+from kda.features.concept_bank import (
+    ConceptBankEntry,
+    SqlAlchemyConceptBankRepository,
+    seed_priors,
+)
+from kda.features.concept_bank.router import BankReader
 from kda.features.knowledge_graph import PrerequisiteGraph, SqlAlchemyKnowledgeGraphRepository
 from kda.features.mastery.provider import StoredParameterMasteryProvider
 from kda.features.mastery.repository import (
+    FITTED,
     SqlAlchemyMasteryParameterRepository,
     StoredParameters,
     pool_parameters,
@@ -33,18 +42,45 @@ def get_parameters() -> dict[KnowledgeComponentId, StoredParameters]:
         return dict(SqlAlchemyMasteryParameterRepository(session).load_all())
 
 
-def get_tracer() -> BackwardTracer:
+def _read_bank(student_id: str) -> Mapping[KnowledgeComponentId, ConceptBankEntry]:
+    """Not cached, unlike the graph and the parameters: this changes with every session."""
+    with session_scope() as session:
+        return SqlAlchemyConceptBankRepository(session).for_student(student_id)
+
+
+def get_bank_reader() -> BankReader:
+    return _read_bank
+
+
+def tracer_for(student_id: str) -> BackwardTracer:
+    """A tracer that starts from what this learner has already demonstrated.
+
+    Built per request rather than cached, because the priors it starts from are the learner's.
+    A single shared tracer would run every trace from population priors and report that a
+    returning learner knows nothing — contradicting the Concept Bank entries the same
+    dashboard displays beside it, and quietly discarding the evidence Phase 5 exists to keep.
+    """
     stored = get_parameters()
-    fitted = {c: s.parameters for c, s in stored.items() if s.source == "fitted"}
-    pooled = pool_parameters(fitted)
-    provider = StoredParameterMasteryProvider(stored=stored, pooled=pooled)
+    fitted = {c: s.parameters for c, s in stored.items() if s.source == FITTED}
+    seeded = seed_priors({c: s.parameters for c, s in stored.items()}, _read_bank(student_id))
+
     settings = get_settings()
     return BackwardTracer(
         graph=get_graph(),
-        mastery=provider,
+        mastery=StoredParameterMasteryProvider(
+            stored={
+                component: replace(entry, parameters=seeded[component])
+                for component, entry in stored.items()
+            },
+            pooled=pool_parameters(fitted),
+        ),
         threshold=Probability(settings.mastery_threshold),
         weak_discriminability=Probability(settings.weak_discriminability),
     )
+
+
+def get_tracer_factory() -> Callable[[str], BackwardTracer]:
+    return tracer_for
 
 
 def reset_state() -> None:

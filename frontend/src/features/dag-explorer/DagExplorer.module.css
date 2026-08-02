@@ -1,0 +1,74 @@
+/*
+ * Three node states have to be distinguishable, and the difference that matters most -
+ * assessed versus never assessed - must survive being printed in greyscale in a thesis and
+ * being seen by someone with colour vision deficiency. So the states differ in fill, in
+ * border, and in stroke pattern, not in hue alone.
+ */
+
+.canvas {
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface);
+  max-height: 70vh;
+}
+
+.node {
+  stroke-width: 1.5;
+}
+
+.mastered {
+  fill: #dcece1;
+  stroke: #3d7a56;
+}
+
+.notMastered {
+  fill: #f7e2df;
+  stroke: #a8443a;
+}
+
+/* Deliberately pale and dashed: nothing is known about this component for this learner, and
+   it must not read as a result. */
+.unassessed {
+  fill: #f4f4f2;
+  stroke: #bdbdb8;
+  stroke-dasharray: 3 3;
+}
+
+.onPath {
+  stroke-width: 2.5;
+}
+
+.gap {
+  stroke: #1c1c1a;
+  stroke-width: 3;
+}
+
+.label {
+  font-size: 12px;
+  fill: #1c1c1a;
+  pointer-events: none;
+  font-family: var(--mono);
+}
+
+.weakMark {
+  font-size: 13px;
+  font-weight: 600;
+  fill: #8a6d1f;
+  pointer-events: none;
+}
+
+.edge {
+  stroke: #d0d0cb;
+  stroke-width: 1;
+}
+
+.edgeTraced {
+  stroke: #6b6b66;
+  stroke-width: 2;
+}
+
+.empty {
+  color: var(--muted);
+  font-style: italic;
+}
