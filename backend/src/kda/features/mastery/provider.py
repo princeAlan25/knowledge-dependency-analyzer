@@ -41,7 +41,11 @@ class StoredParameterMasteryProvider:
 
         responses = self._responses.get((student_id, component), ())
         posterior = trace(parameters, responses)
-        return MasteryEvidence(posterior=posterior, evidence=evidence)
+        return MasteryEvidence(
+            posterior=posterior,
+            evidence=evidence,
+            discriminability=parameters.discriminability,
+        )
 
 
 class FixedMasteryProvider:

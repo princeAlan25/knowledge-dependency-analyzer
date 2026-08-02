@@ -28,6 +28,46 @@ def attempts(user: str, exercise: str, count: int, start: int = 0) -> list[Attem
     return [(user, exercise, i % 2 == 0, start + i, i + 1) for i in range(count)]
 
 
+def test_one_learners_responses_come_back_keyed_for_the_probe_source() -> None:
+    log = build_log(attempts("u1", "addition_1", 3) + attempts("u2", "addition_1", 3, start=100))
+
+    responses = log.responses_for("u1")
+
+    assert list(responses) == [("u1", KnowledgeComponentId("addition_1"))]
+    assert responses[("u1", KnowledgeComponentId("addition_1"))] == [True, False, True]
+
+
+def test_a_learners_responses_are_split_by_component() -> None:
+    log = build_log(attempts("u1", "addition_1", 2) + attempts("u1", "subtraction_1", 3, start=50))
+
+    responses = log.responses_for("u1")
+
+    assert sorted(component for _, component in responses) == ["addition_1", "subtraction_1"]
+    assert len(responses[("u1", KnowledgeComponentId("subtraction_1"))]) == 3
+
+
+def test_responses_keep_the_order_they_were_recorded_in() -> None:
+    """A probe replays the next real attempt, so the sequence has to survive intact."""
+    rows = [
+        ("u1", "addition_1", True, 300, 3),
+        ("u1", "addition_1", False, 100, 1),
+        ("u1", "addition_1", False, 200, 2),
+    ]
+    log = build_log(rows)
+
+    assert log.responses_for("u1")[("u1", KnowledgeComponentId("addition_1"))] == [
+        False,
+        False,
+        True,
+    ]
+
+
+def test_a_learner_absent_from_the_log_yields_nothing_rather_than_an_error() -> None:
+    log = build_log(attempts("u1", "addition_1", 3))
+
+    assert log.responses_for("nobody") == {}
+
+
 def test_coverage_counts_students_opportunities_and_qualifiers() -> None:
     log = build_log(
         attempts("u1", "addition_1", 5) + attempts("u2", "addition_1", 2, start=100),

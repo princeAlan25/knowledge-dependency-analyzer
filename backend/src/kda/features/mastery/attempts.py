@@ -133,6 +133,30 @@ class AttemptLog:
         )
         return ordered
 
+    def responses_for(self, student_id: str) -> dict[tuple[str, KnowledgeComponentId], list[bool]]:
+        """One learner's outcomes per component, in the order they were recorded.
+
+        Keyed the way `ReplayProbeSource` asks for it, because a probe replays a real attempt
+        rather than inventing one: a diagnostic session against real data needs this learner's
+        history in exactly this shape. Empty when the log holds nothing for them, which is the
+        honest answer rather than an error — plenty of learners are absent from a reduced log.
+        """
+        selected = self._table.filter(
+            pc.equal(self._table.column(USER_COLUMN), pa.scalar(student_id))
+        )
+        if selected.num_rows == 0:
+            return {}
+
+        frame = selected.to_pandas()
+        frame[EXERCISE_COLUMN] = frame[EXERCISE_COLUMN].astype(str)
+        ordered = frame.sort_values([EXERCISE_COLUMN, TIME_COLUMN, ATTEMPT_COLUMN], kind="stable")
+
+        responses: dict[tuple[str, KnowledgeComponentId], list[bool]] = {}
+        for component, rows in ordered.groupby(EXERCISE_COLUMN, sort=True):
+            key = (student_id, KnowledgeComponentId(str(component)))
+            responses[key] = [bool(value) for value in rows[CORRECT_COLUMN]]
+        return responses
+
     def __iter__(self) -> Iterator[ComponentCoverage]:
         return iter(self.all_coverage())
 

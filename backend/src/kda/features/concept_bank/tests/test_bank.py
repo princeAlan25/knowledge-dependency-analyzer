@@ -151,7 +151,7 @@ class TestPersistence:
         assert banked[kc("b")].mastered is False
         assert banked[kc("a")].posterior.value == pytest.approx(0.97)
 
-    def test_a_later_session_supersedes_an_earlier_one(self, session: Session) -> None:
+    def test_a_later_sessions_verdict_supersedes_an_earlier_one(self, session: Session) -> None:
         repository = SqlAlchemyConceptBankRepository(session)
         repository.upsert_all([self.entry("a", 0.40, probes=2)])
         repository.upsert_all([self.entry("a", 0.96, probes=5)])
@@ -160,7 +160,38 @@ class TestPersistence:
 
         assert len(banked) == 1
         assert banked[kc("a")].posterior.value == pytest.approx(0.96)
+
+    def test_probes_served_accumulates_across_sessions(self, session: Session) -> None:
+        """The verdict is replaced; the count of opportunities consumed is not.
+
+        `probes_served` is the offset `ReplayProbeSource` starts from, so replacing it lets a
+        third session re-serve the attempts the second one already used. The posterior stays
+        arithmetically correct while its inputs stop being independent, which is precisely the
+        double-counting the offset was introduced to prevent — fixed for the first return and
+        silently broken for every one after it.
+        """
+        repository = SqlAlchemyConceptBankRepository(session)
+        repository.upsert_all([self.entry("a", 0.40, probes=2)])
+        repository.upsert_all([self.entry("a", 0.96, probes=5)])
+        repository.upsert_all([self.entry("a", 0.98, probes=3)])
+
+        assert repository.for_student("s1")[kc("a")].probes_served == 10
+
+    def test_a_first_session_records_only_what_it_served(self, session: Session) -> None:
+        repository = SqlAlchemyConceptBankRepository(session)
+        repository.upsert_all([self.entry("a", 0.40, probes=4)])
+
+        assert repository.for_student("s1")[kc("a")].probes_served == 4
+
+    def test_accumulation_is_per_component(self, session: Session) -> None:
+        repository = SqlAlchemyConceptBankRepository(session)
+        repository.upsert_all([self.entry("a", 0.4, probes=2), self.entry("b", 0.4, probes=7)])
+        repository.upsert_all([self.entry("a", 0.9, probes=3)])
+
+        banked = repository.for_student("s1")
+
         assert banked[kc("a")].probes_served == 5
+        assert banked[kc("b")].probes_served == 7
 
     def test_one_learner_cannot_read_another(self, session: Session) -> None:
         repository = SqlAlchemyConceptBankRepository(session)

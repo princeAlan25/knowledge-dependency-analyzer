@@ -127,8 +127,13 @@ class ProbingMasteryProvider:
             prior=prior.value,
             posterior=posterior.value,
             evidence=evidence.value,
+            discriminability=parameters.discriminability.value,
         )
-        return MasteryEvidence(posterior=posterior, evidence=evidence)
+        return MasteryEvidence(
+            posterior=posterior,
+            evidence=evidence,
+            discriminability=parameters.discriminability,
+        )
 
     def _parameters_for(self, component: KnowledgeComponentId) -> tuple[BktParameters, Evidence]:
         found = self._stored.get(component)

@@ -28,6 +28,22 @@ class UnknownPrerequisiteError(KnowledgeGraphError):
         self.missing = missing
 
 
+class ComponentNotInGraphError(KnowledgeGraphError):
+    """Something asked about a component the ingested graph does not contain.
+
+    Distinct from `UnknownPrerequisiteError`, which is an ingestion fault: an edge pointing at
+    a row that was never in the exercise table. This one is an ordinary lookup miss and is not
+    a defect in the data.
+    """
+
+    def __init__(self, component: KnowledgeComponentId) -> None:
+        super().__init__(
+            f"{component!r} is not a component in the prerequisite graph. Either it was never "
+            "ingested or it was excluded during preprocessing; see ADR-0005."
+        )
+        self.component = component
+
+
 class DuplicateKnowledgeComponentError(KnowledgeGraphError):
     def __init__(self, component: KnowledgeComponentId) -> None:
         super().__init__(

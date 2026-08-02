@@ -1,21 +1,33 @@
 from collections.abc import Iterable
 from typing import Protocol
 
-from sqlalchemy import delete
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
-from kda.features.knowledge_graph.graph import PrerequisiteEdge
+from kda.domain import KnowledgeComponentId
+from kda.features.knowledge_graph.graph import PrerequisiteEdge, PrerequisiteGraph
 from kda.features.knowledge_graph.junyi import JunyiExercise
 from kda.features.knowledge_graph.models import KnowledgeComponentRow, PrerequisiteEdgeRow
 
 
-class KnowledgeGraphRepository(Protocol):
+class KnowledgeGraphWriter(Protocol):
+    """What ingestion needs, which is only the ability to write.
+
+    Kept separate from the full repository so a test double for ingestion does not have to
+    implement reads it never performs.
+    """
+
     def replace_all(
         self,
         exercises: Iterable[JunyiExercise],
         edges: Iterable[PrerequisiteEdge],
     ) -> None:
         """Persist these components and edges as the complete prerequisite structure."""
+
+
+class KnowledgeGraphRepository(KnowledgeGraphWriter, Protocol):
+    def load_graph(self) -> PrerequisiteGraph:
+        """Rebuild the persisted structure, validated acyclic as any graph is."""
 
     def component_count(self) -> int: ...
 
@@ -50,6 +62,20 @@ class SqlAlchemyKnowledgeGraphRepository:
             for edge in edges
         )
         self._session.flush()
+
+    def load_graph(self) -> PrerequisiteGraph:
+        components = [
+            KnowledgeComponentId(row.id)
+            for row in self._session.execute(select(KnowledgeComponentRow)).scalars()
+        ]
+        edges = [
+            PrerequisiteEdge(
+                prerequisite=KnowledgeComponentId(row.prerequisite_id),
+                dependent=KnowledgeComponentId(row.dependent_id),
+            )
+            for row in self._session.execute(select(PrerequisiteEdgeRow)).scalars()
+        ]
+        return PrerequisiteGraph(components=components, edges=edges)
 
     def component_count(self) -> int:
         return int(self._session.query(KnowledgeComponentRow).count())

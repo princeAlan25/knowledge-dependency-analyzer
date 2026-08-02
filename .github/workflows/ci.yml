@@ -32,9 +32,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # Matches the version on the development host. `uv sync --frozen` would resolve the same
+      # tree either way, but an evaluation result should not depend on knowing that.
       - uses: astral-sh/setup-uv@v5
         with:
-          version: "0.11.32"
+          version: "0.11.33"
           enable-cache: true
 
       - run: uv sync --frozen
@@ -58,4 +60,20 @@ jobs:
       - run: uv run ruff check .
       - run: uv run ruff format --check .
       - run: uv run mypy --strict src/
+
+      # ADR-0001's slice boundaries. Conventions until the API was found reaching into
+      # knowledge_graph's ORM models and both routers into the composition root.
+      - run: uv run lint-imports
+
       - run: uv run pytest
+
+      # The steps above run inside backend/, so they never saw evaluation/. Those scripts
+      # produce the thesis numbers and are held to the same standard; the root ruff.toml
+      # extends the backend configuration to them.
+      - name: Lint the evaluation scripts
+        working-directory: .
+        run: uv run --project backend ruff check .
+
+      - name: Check evaluation script formatting
+        working-directory: .
+        run: uv run --project backend ruff format --check .

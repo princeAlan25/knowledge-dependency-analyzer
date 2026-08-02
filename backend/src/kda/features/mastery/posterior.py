@@ -33,6 +33,22 @@ class BktParameters:
         """
         return self.guesses.value + self.slips.value >= 1.0
 
+    @property
+    def discriminability(self) -> Probability:
+        """P(correct | mastered) minus P(correct | not mastered): what one probe is worth.
+
+        A component fitted with a high guess rate is one an unmastered learner answers
+        correctly nearly as often as a master does, so each response barely moves the
+        posterior and no number of probes settles the question. This states that directly, as
+        (1 - slip) - guess. It reaches 0 exactly when the fit becomes degenerate, so it and
+        `is_degenerate` are two readings of the same quantity.
+
+        Study 2 measured the consequence — see ADR-0008. The tracer reports it alongside every
+        verdict so a halt resting on parameters that cannot support it says so.
+        """
+        difference = (1.0 - self.slips.value) - self.guesses.value
+        return Probability(max(0.0, difference))
+
     def render(self) -> str:
         return (
             f"prior={self.prior} learns={self.learns} " f"guesses={self.guesses} slips={self.slips}"

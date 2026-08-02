@@ -10,14 +10,17 @@ repos:
       - id: check-added-large-files
         args: [--maxkb=512]
 
+  # evaluation/ is included as well as backend/. Its scripts produce the numbers that go into
+  # the thesis, so they are held to the same standard as the code they exercise. The root
+  # ruff.toml is what makes the two directories resolve to one configuration.
   - repo: https://github.com/astral-sh/ruff-pre-commit
     rev: v0.8.6
     hooks:
       - id: ruff
         args: [--fix]
-        files: ^backend/
+        files: ^(backend|evaluation)/
       - id: ruff-format
-        files: ^backend/
+        files: ^(backend|evaluation)/
 
   - repo: local
     hooks:
@@ -28,6 +31,16 @@ repos:
       - id: mypy
         name: mypy --strict
         entry: bash -c 'cd backend && uv run mypy --strict src/'
+        language: system
+        types: [python]
+        files: ^backend/
+        pass_filenames: false
+
+      # ADR-0001's slice boundaries, checked rather than reviewed. Same working-directory
+      # reasoning as mypy above: the contracts live in backend/pyproject.toml.
+      - id: import-linter
+        name: lint-imports
+        entry: bash -c 'cd backend && uv run lint-imports'
         language: system
         types: [python]
         files: ^backend/

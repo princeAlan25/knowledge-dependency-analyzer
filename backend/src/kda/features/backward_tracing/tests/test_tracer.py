@@ -4,6 +4,7 @@ from hypothesis import strategies as st
 
 from kda.domain import KnowledgeComponentId, Probability
 from kda.features.backward_tracing import (
+    DEFAULT_DEPTH_LIMIT,
     BackwardTracer,
     Evidence,
     HaltReason,
@@ -43,10 +44,12 @@ class StubMastery:
 
 
 def tracer_for(
-    graph: PrerequisiteGraph, posteriors: dict[str, float], **kwargs: int
+    graph: PrerequisiteGraph,
+    posteriors: dict[str, float],
+    depth_limit: int = DEFAULT_DEPTH_LIMIT,
 ) -> tuple[BackwardTracer, StubMastery]:
     mastery = StubMastery(posteriors)
-    return BackwardTracer(graph, mastery, THRESHOLD, **kwargs), mastery
+    return BackwardTracer(graph, mastery, THRESHOLD, depth_limit=depth_limit), mastery
 
 
 def test_halts_at_the_earliest_unmastered_prerequisite() -> None:

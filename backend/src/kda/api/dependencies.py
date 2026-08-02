@@ -9,8 +9,7 @@ from functools import lru_cache
 
 from kda.domain import KnowledgeComponentId, Probability
 from kda.features.backward_tracing import BackwardTracer
-from kda.features.knowledge_graph import PrerequisiteEdge, PrerequisiteGraph
-from kda.features.knowledge_graph.models import KnowledgeComponentRow, PrerequisiteEdgeRow
+from kda.features.knowledge_graph import PrerequisiteGraph, SqlAlchemyKnowledgeGraphRepository
 from kda.features.mastery.provider import StoredParameterMasteryProvider
 from kda.features.mastery.repository import (
     SqlAlchemyMasteryParameterRepository,
@@ -25,12 +24,7 @@ from kda.platform.database import session_scope
 def get_graph() -> PrerequisiteGraph:
     """The persisted graph, not the CSV: the API serves what was ingested."""
     with session_scope() as session:
-        components = [row.id for row in session.query(KnowledgeComponentRow).all()]
-        edges = [
-            PrerequisiteEdge(prerequisite=row.prerequisite_id, dependent=row.dependent_id)  # type: ignore[arg-type]
-            for row in session.query(PrerequisiteEdgeRow).all()
-        ]
-    return PrerequisiteGraph(components=components, edges=edges)  # type: ignore[arg-type]
+        return SqlAlchemyKnowledgeGraphRepository(session).load_graph()
 
 
 @lru_cache(maxsize=1)
@@ -44,10 +38,12 @@ def get_tracer() -> BackwardTracer:
     fitted = {c: s.parameters for c, s in stored.items() if s.source == "fitted"}
     pooled = pool_parameters(fitted)
     provider = StoredParameterMasteryProvider(stored=stored, pooled=pooled)
+    settings = get_settings()
     return BackwardTracer(
         graph=get_graph(),
         mastery=provider,
-        threshold=Probability(get_settings().mastery_threshold),
+        threshold=Probability(settings.mastery_threshold),
+        weak_discriminability=Probability(settings.weak_discriminability),
     )
 
 

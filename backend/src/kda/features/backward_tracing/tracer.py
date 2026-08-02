@@ -13,7 +13,7 @@ from typing import Protocol
 
 import structlog
 
-from kda.domain import KnowledgeComponentId, Probability
+from kda.domain import CERTAIN, KnowledgeComponentId, Probability
 from kda.features.backward_tracing.errors import (
     TraceDepthExceededError,
     UnknownStartComponentError,
@@ -22,6 +22,15 @@ from kda.features.backward_tracing.errors import (
 logger = structlog.get_logger(__name__)
 
 DEFAULT_DEPTH_LIMIT = 200
+
+# Below this, a verdict is reported as resting on parameters that cannot support it.
+#
+# The value is not tuned to any result here. Standard practice in the BKT literature since
+# Corbett and Anderson constrains fits to guess <= 0.30 and slip <= 0.10 for exactly the
+# reason at issue: past that the model stops distinguishing knowing from guessing. Those two
+# bounds meet at guess + slip = 0.40, so discriminability = 1 - 0.40 = 0.60 is the edge of the
+# region the literature treats as interpretable. A fit outside it is flagged, not discarded.
+DEFAULT_WEAK_DISCRIMINABILITY = Probability(0.6)
 
 
 class Evidence(Enum):
@@ -36,6 +45,10 @@ class Evidence(Enum):
 class MasteryEvidence:
     posterior: Probability
     evidence: Evidence
+    # How much one probe at this component is worth: (1 - slip) - guess. Defaults to fully
+    # discriminating so a provider that supplies posteriors directly, with no parameters
+    # behind them, is not reported as weak on the strength of a missing value.
+    discriminability: Probability = CERTAIN
 
 
 class MasteryProvider(Protocol):
@@ -62,13 +75,15 @@ class TraceStep:
     posterior: Probability
     evidence: Evidence
     mastered: bool
+    discriminability: Probability = CERTAIN
+    weak: bool = False
 
     def render(self) -> str:
         verdict = "mastered" if self.mastered else "NOT mastered"
-        return (
-            f"{'  ' * self.depth}{self.component} "
-            f"p={self.posterior} [{self.evidence.value}] {verdict}"
-        )
+        source = self.evidence.value
+        if self.weak:
+            source = f"{source}, WEAK d={self.discriminability}"
+        return f"{'  ' * self.depth}{self.component} p={self.posterior} [{source}] {verdict}"
 
 
 @dataclass(frozen=True, slots=True)
@@ -84,6 +99,21 @@ class TraceResult:
     def visited(self) -> int:
         return len(self.steps)
 
+    @property
+    def weak_steps(self) -> tuple[TraceStep, ...]:
+        """Verdicts resting on parameters that cannot support them. See ADR-0008."""
+        return tuple(step for step in self.steps if step.weak)
+
+    @property
+    def gap_is_weak(self) -> bool:
+        """Whether the named gap is itself a component the evidence cannot settle.
+
+        The most important single fact about a trace after the gap itself: it is the
+        difference between "this is the missing prerequisite" and "this is the missing
+        prerequisite as far as parameters this weak can tell".
+        """
+        return any(step.component == self.gap and step.weak for step in self.steps)
+
     def explain(self) -> str:
         """The audit trail. Every halt has to be explainable to the teacher acting on it."""
         lines = [
@@ -95,6 +125,15 @@ class TraceResult:
             lines.append("no unmastered prerequisite found")
         else:
             lines.append(f"earliest unmastered prerequisite: {self.gap}")
+
+        weak = self.weak_steps
+        if weak:
+            lines.append(
+                f"caution: {len(weak)} of {self.visited} verdict(s) rest on parameters whose "
+                "guess and slip rates leave them barely able to tell mastery from guessing"
+            )
+        if self.gap_is_weak:
+            lines.append("caution: the named gap is one of them")
         return "\n".join(lines)
 
 
@@ -105,11 +144,13 @@ class BackwardTracer:
         mastery: MasteryProvider,
         threshold: Probability,
         depth_limit: int = DEFAULT_DEPTH_LIMIT,
+        weak_discriminability: Probability = DEFAULT_WEAK_DISCRIMINABILITY,
     ) -> None:
         self._graph = graph
         self._mastery = mastery
         self._threshold = threshold
         self._depth_limit = depth_limit
+        self._weak_discriminability = weak_discriminability
 
     def trace(self, student_id: str, failed_component: KnowledgeComponentId) -> TraceResult:
         if failed_component not in self._graph:
@@ -146,6 +187,8 @@ class BackwardTracer:
             halt_reason=result.halt_reason.value,
             visited=result.visited,
             threshold=self._threshold.value,
+            weak_verdicts=len(result.weak_steps),
+            gap_is_weak=result.gap_is_weak,
         )
         return result
 
@@ -174,6 +217,11 @@ class BackwardTracer:
                 posterior=evidence.posterior,
                 evidence=evidence.evidence,
                 mastered=mastered,
+                discriminability=evidence.discriminability,
+                # Strictly below, so a component sitting exactly on the literature's bound is
+                # not flagged. The walk is unaffected either way: this is reported, not acted
+                # on. See ADR-0008.
+                weak=evidence.discriminability.value < self._weak_discriminability.value,
             )
         )
 

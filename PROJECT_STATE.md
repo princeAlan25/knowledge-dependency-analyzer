@@ -1,17 +1,18 @@
 # Project State
 
-**Last updated:** 2026-08-01  **Commit:** `main` is e06ec3e  **Days to feature freeze (Aug 27):** 26  **Days to deadline (Aug 31):** 30
+**Last updated:** 2026-08-02  **Commit:** `main` is 38e556e  **Days to feature freeze (Aug 27):** 25  **Days to deadline (Aug 31):** 29
 
 ## Phase
 
-Phases 0 through 6 complete and merged, through PR #17. Phase 7 (frontend), Phase 8 (CBC
-bootstrapping), Phase 9 (two of three studies outstanding) and Phase 10 (thesis artifacts)
-remain.
+Phases 0 through 6 complete and merged, through PR #19. Phase 9's study 2 is measured on
+branch `feature/gap-localisation-study`, not yet merged. Phase 7 (frontend), Phase 8 (CBC
+bootstrapping), Phase 9's study 3 (usability) and Phase 10 (thesis artifacts) remain.
 
 The plan had Phase 6 landing around 15 August. It landed on the 1st.
 
-Current state of the tree: 159 tests green, `ruff` and `mypy --strict` clean, migrations
-reversible, `main` the only branch, working tree clean.
+Current state of the tree: `ruff` and `mypy --strict` clean repo-wide, `lint-imports` clean,
+migrations reversible. Test count is recorded in the section for the work that changed it
+rather than here, where it goes stale silently.
 
 ## Complete
 
@@ -26,12 +27,150 @@ reversible, `main` the only branch, working tree clean.
 
 ## In flight
 
-Nothing. `main` is the only branch and the tree is clean.
+`feature/gap-localisation-study`, handed to Prince for testing and not yet committed.
 
 The sections below record each phase as it landed, newest first. They are a log rather than a
 plan; the plan is *Next 3 actions* at the end.
 
-## Known weakness: fit_cli persists once at the end, so an interrupted run loses everything
+## Phase 9, study 2 — gap localisation measured, 2026-08-02
+
+The simulator landed first, on its own, as `b3d9f58` (PR #19): `SimulatedLearner`, `GraphView`,
+`simulate_learner` and `choose_injected_gaps` in the diagnostics slice, with nine tests. That
+commit deliberately carried no number. The study runner is the branch above.
+
+**Headline: 0.135 exact localisation** over 200 simulated learners at a session budget of 160,
+where no session is cut short, five probes per component, seed 20260801, threshold 0.95.
+Wilson 95% interval [0.094, 0.189]. Artifact
+`evaluation/results/gap_localisation_20260802T084337Z.json`.
+
+The full curve, and the reasoning behind reporting one, is in the README under *Study 2*.
+
+### The result is poor and the reason is now known
+
+At the saturated budget, of 200 trials: 27 exact, 140 halting later than the injected gap, 8
+earlier, 14 off path, 11 naming no gap at all. Starving the budget produces the opposite
+error — at budget 5, off-path errors are 130 of 200, because unprobed components sit at priors
+below the threshold and the walk runs to a root.
+
+Spending enough probes removes the overshoot almost entirely (45 earlier-than-gap at budget 5
+down to 8 at 160) without converting those trials into hits. They become halts that are too
+late, because the injected gap itself read as mastered.
+
+The artifact records the mean fitted parameters at the injected gap grouped by outcome, which
+is what makes this explainable rather than merely observed. At budget 160:
+
+| Outcome | n | P(L0) | Learns | Guesses | Slips |
+|---|---|---|---|---|---|
+| Exact | 27 | 0.493 | 0.107 | 0.379 | 0.124 |
+| Later than gap | 140 | 0.684 | 0.151 | 0.443 | 0.093 |
+| No gap named | 11 | 0.621 | 0.134 | 0.476 | 0.096 |
+
+A component fitted with a guess rate near 0.44 is one an unmastered learner answers correctly
+almost as often as a master does. No probe budget establishes non-mastery there. **The ceiling
+is the discriminative power of the fits, not the traversal.**
+
+Confirmed by running again at fifteen probes per component instead of five: accuracy falls to
+0.080 at budget 320, and the trials halting late are *the same 140*. More probing at a
+low-discrimination component drives the posterior up, because the BKT learning transition
+raises it every opportunity while weak evidence barely lowers it. Kept as
+`gap_localisation_20260802T084345Z.json`.
+
+### Decisions taken
+
+- Study logic lives in `features/diagnostics/gap_localisation.py` and is unit-tested; the
+  script in `evaluation/` is a thin runner that loads real data and writes the artifact. This
+  follows `predictive_accuracy.py` over `features/mastery/evaluation.py`.
+- Wilson intervals rather than the normal approximation. With rates near zero the normal
+  approximation returns bounds outside [0, 1], which cannot go in a thesis. Property-tested.
+- Failed components are sampled only from those with at least three estimable prerequisites.
+  Fewer gives the walk nothing to get wrong and would inflate the figure. Recorded in every
+  artifact.
+- Simulated learners get as many opportunities per component as the session may ask for, so
+  the study measures the diagnostic's allowance rather than the simulator's supply.
+- Both evaluation scripts now mark the recorded commit `-dirty` when the working tree is
+  modified. A bare SHA on a result produced from uncommitted code looks reproducible and is
+  not. Both current artifacts carry the suffix; re-running after the merge reproduces the same
+  values against a clean SHA, since two runs of a configuration were byte-identical.
+- ADR-0008 records all of the above.
+
+### Debt cleared in the same pass, 2026-08-02
+
+Prince asked for everything outstanding to be closed in one pass rather than handed back
+piecemeal. What that turned up matters more than what it tidied.
+
+**A bug the demonstration found that the tests could not.** Re-running the returning-learner
+session end to end — the item that had been outstanding since Phase 5 — showed the Concept
+Bank's upsert *replacing* `probes_served` rather than accumulating it. That field is the offset
+`ReplayProbeSource` starts from, so a third session re-serves the attempts the second already
+consumed. The double-counting fix worked for the first return and was silently broken for
+every one after it. Seven unit tests covered the mechanism and none covered the accumulation,
+because the existing test asserted the replacing behaviour as though it were correct.
+
+Failing test first, then the fix: the verdict fields are replaced, `probes_served` accumulates.
+Verified against real data — three sessions on learner 131169 at `division_2` now leave 9, 8,
+then 7 unseen opportunities. Before the fix it held at 9, 9, 9.
+
+**`kda.cli` — a second composition root.** The session demonstration spans four slices, which
+ADR-0001 forbids a slice-internal module from doing, and `import-linter` refused it. A slice's
+own CLI stays in the slice (`knowledge_graph.cli`, `mastery.fit_cli`); commands that cross
+slices are assembled in `kda/cli/` exactly as `kda/api/` assembles the HTTP surface.
+`kda.cli.session` runs one diagnostic session, banks it, and prints unseen-opportunity counts
+so the effect is visible rather than inferred. It doubles as the Phase 10 demo command.
+
+**Discriminability, reported not acted on.** Prince chose this over changing the halt
+condition. `TraceStep` carries `(1 - slip) - guess` and a `weak` flag below 0.6; the trace
+explanation and the API both surface it; the walk is unchanged, which is pinned by a test.
+ADR-0008 decision 5.
+
+**The threshold sweep ADR-0007 asked for**, now delivered. It vindicates 0.95 on evidence —
+better than every lower threshold, and matched by 0.99 only at 54% more probes. Worth saying
+in that order: 0.95 was fixed from the literature before the study existed.
+
+**`fit_cli` checkpointing**, `.python-version` at 3.11.15, CI `uv` aligned to 0.11.33, and a
+`knowledge_graph` router serving the DAG that Phase 7's dashboard needs.
+
+### Refactors made along the way, each because the alternative was worse
+
+- `SqlAlchemyKnowledgeGraphRepository.load_graph()` added, and `api/dependencies.get_graph`
+  rewritten to use it. Loading the persisted graph was previously done by reaching into
+  `knowledge_graph.models` from the API with two `type: ignore` comments; the study would have
+  been a second copy of the same boundary crossing.
+- `KnowledgeGraphWriter` split out of `KnowledgeGraphRepository`. Ingestion only writes, so
+  requiring the full protocol forced a test double to implement a read it never performs.
+- `ReplayProbeSource` now takes a `Mapping` rather than a `dict`, since it only reads. This
+  removed a `type: ignore[arg-type]` in `test_session.py`.
+- Root `ruff.toml` extending the backend configuration, pre-commit widened to
+  `^(backend|evaluation)/`, and two CI steps added. `evaluation/` had never been linted or
+  format-checked: the hooks and CI both ran only inside `backend/`, so `ruff check .` meant
+  two different things in two directories.
+- Routers are now built by the composition root and handed their provider, rather than
+  importing `kda.api.dependencies`. Both of them did, which inverted the layering ADR-0001
+  sets out. Found by `import-linter` within minutes of adding it — including in the
+  knowledge_graph router written the same hour, which had copied the existing pattern.
+- `AttemptLog.responses_for(student)` added, since nothing could retrieve one learner's
+  history in the shape `ReplayProbeSource` asks for.
+- `ComponentNotInGraphError` added and mapped to 404. A lookup miss was previously going to
+  have to reuse `UnknownPrerequisiteError`, which means something else: an ingestion fault.
+
+### Not covered
+
+- Simulated learners only, one injected gap each, and the learner model and scoring model
+  share parameters. Stated in the README and ADR-0008 as a bound on the claim.
+- The 11 trials naming no gap are cases where the diagnostic reports the learner has mastered
+  the component they are recorded as having failed. Reported, not fixed: every one has a
+  fitted P(L0) high enough to clear the threshold on weak evidence, so it is the same finding
+  as the headline rather than a separate defect.
+- Both artifacts record their commit with a `-dirty` suffix, having been produced before the
+  branch was committed. Re-running after the merge reproduces the same values against a clean
+  SHA; two runs of a configuration were identical, so this is a provenance formality rather
+  than an open question.
+
+## RESOLVED 2026-08-02: fit_cli persists once at the end, so an interrupted run loses everything
+
+Fixed. Each fit is appended to `data/raw/fit_checkpoint.jsonl` as it completes and a re-run
+resumes from it; the file opens with the configuration it was produced under and a run whose
+settings differ refuses to resume rather than mixing fits. The checkpoint is deleted once the
+database holds the run, so a stale one cannot be silently reused. The original account follows.
 
 An earlier attempt at the full fit reached **341 of 527** components over roughly an hour and
 was then killed with the process, not by the program. Because `fit_cli` accumulates every
@@ -760,32 +899,51 @@ That is the check that matters, since the hooks had previously only ever been ru
 
 ## Known issues / debt
 
-- `pyBKT` 1.4.2 cannot be installed by `uv`: its sdist metadata declares version 1.4.1 while the filename claims 1.4.2, and it publishes no wheels at all. Pinned to 1.4.1.
+Reconciled against the code on 2026-08-02. Entries that had been fixed or overtaken are struck
+from the list rather than left to mislead; what closed them is recorded under the 2026-08-02
+section above.
+
+- `pyBKT` 1.4.2 cannot be installed by `uv`: its sdist metadata declares version 1.4.1 while the filename claims 1.4.2, and it publishes no wheels at all. Pinned to 1.4.1. Still true; external and not fixable here.
 - The checkout lives in the WSL virtual disk, which is less visible than a Windows folder and would be lost if the distribution were reset. `origin` is the backup, so push at the end of every working session rather than at the end of a phase.
-- `docker-credential-desktop.exe` is not on PATH. Docker Desktop was installed through WinGet, which links only `docker.exe` and `dockerd.exe`, so `docker compose pull` fails with a credentials error until `%LOCALAPPDATA%\Programs\DockerDesktop\resources\bin` is prepended. Adding it to the user PATH permanently is a machine change, left for Prince.
-- CI pins `uv` 0.11.32; the WSL host has 0.11.33. Harmless for a `--frozen` sync, but worth keeping aligned.
-- The `knowledge_graph` slice has no `router.py`. HTTP exposure arrives in Phase 6; the slice is driven by `cli.py` until then.
-- `structlog` runs on its defaults — no logging configuration module exists yet. Adequate for a CLI, but the API will need explicit configuration in `platform/` at Phase 6.
-- The workflow's triggers are `push` to `main` and `pull_request`, so pushing a feature branch fires neither. CI first runs when the pull request is opened. Worth knowing before assuming a branch push has been checked.
-- The interpreter is pinned to the 3.11 series, not to an exact patch. `uv` resolved 3.11.15 here. Add a `.python-version` if patch-level drift between machines ever matters for a result.
-- Slice import boundaries from ADR-0001 are conventions checked by review. If they start slipping, add `import-linter`. Not worth the setup cost with one slice.
+- **The Windows clone at `Documents/clones/knowledge-dependency-analyzer` is stale**, sitting at `396a879` (PR #2) — nineteen pull requests behind. It is not a second working copy; reading the README or any source there shows the Phase 0 skeleton. Either refresh it or delete it, because it is a trap for anyone opening the project from Windows.
+- The `docker` CLI is not available inside WSL at all: Docker Desktop's WSL integration is off for this distribution, so `docker compose ps` reports "command not found". Postgres is nonetheless reachable on `localhost:5433` because Docker Desktop publishes the port on the Windows host, which WSL can reach — every `requires_database` test runs rather than skipping. Container lifecycle has to be driven from Windows until integration is enabled. This supersedes the earlier `docker-credential-desktop.exe` PATH note, which was about a problem one layer further on.
+- The workflow's triggers are `push` to `main` and `pull_request`, so pushing a feature branch fires neither. CI first runs when the pull request is opened. Accepted rather than debt: adding a branch-push trigger would run every PR's checks twice.
+- The mastery threshold is a single global constant rather than per-component, and the same is now true of the weak-discriminability bound. Both are single-sourced in `Settings` and both are swept by study 2, so the effect of each is measured rather than assumed.
+- `entries_from_session` banks one row per probed component per session. A learner probed at many components across many sessions accumulates rows linearly; no pruning or retention policy exists. Fine at the sizes involved here, and a Law No. 058/2021 retention question for Phase 10 rather than a performance one.
+
+Closed on 2026-08-02:
+
+- ~~CI pins `uv` 0.11.32; the host has 0.11.33.~~ Aligned to 0.11.33.
+- ~~The `knowledge_graph` slice has no `router.py`.~~ Added, with `GET /api/v1/graph` and `GET /api/v1/graph/components/{id}`, which is what Phase 7's dashboard reads.
+- ~~`structlog` runs on its defaults — no logging configuration module exists yet.~~ Overtaken by Phase 6: `platform/logging.py` configures it, JSON when not attached to a terminal.
+- ~~The interpreter is pinned to the 3.11 series, not to an exact patch.~~ `backend/.python-version` pins 3.11.15.
+- ~~Slice import boundaries from ADR-0001 are conventions checked by review.~~ Enforced by `import-linter`, in CI and pre-commit. They had in fact slipped: the API was reaching into `knowledge_graph`'s ORM models, and both routers imported the composition root.
+- ~~`fit_cli` persists once at the end, so an interrupted run loses everything.~~ Each fit is checkpointed as it completes and a re-run resumes, refusing to resume across a configuration change.
 
 ## Next 3 actions
 
-1. **Phase 9, study 2 — gap-localisation accuracy.** Simulate learners with an injected known
-   missing prerequisite and measure how often the tracer names exactly that component, plus
-   mean probes to halt. Report it **against probe budget** rather than as a single number:
-   Phase 4 showed the budget changes the diagnosis, and the curve is the evidence for whatever
-   budget the system ships with. Two constraints found earlier and easy to forget: simulated
-   learners must be given varied response histories, or the study measures graph topology
-   while appearing to measure diagnostic accuracy; and results should separate components
-   whose parameters were fitted from those that are pooled, since a verdict resting on pooled
-   parameters is a weaker claim.
-2. **Re-demonstrate the served-ordinals fix end to end.** It is covered by seven unit tests
-   but the returning-learner run that originally exposed the double-counting has not been
-   repeated against real data to confirm the numbers move as expected.
-3. **Phase 7 — frontend.** The teacher dashboard is the demo, and it now has real results to
-   render rather than placeholders.
+Everything outstanding as of 2026-08-02 was closed in the pass recorded above. What remains is
+new work, not debt.
+
+1. **Phase 7 — frontend.** The largest unstarted piece and the one whose absence would be most
+   visible at a defence. The teacher dashboard is the demo; it now has a real API to read
+   (`GET /api/v1/graph`), real mastery data to colour nodes with, and real trace paths to
+   highlight. Study 2 also gives it something honest to render that a decorated dashboard
+   would hide: which verdicts rest on parameters that cannot support them.
+2. **Phase 8 — Rwandan CBC DAG bootstrapping.** The original contribution, and the part a panel
+   will treat as the novelty claim. Untouched. Needs an LLM pairwise prompt, deduplication,
+   cycle breaking, a lecturer review screen, and an agreement statistic.
+3. **Phase 9, study 3 — usability.** System Usability Scale with 5–8 participants plus expert
+   review of the bootstrapped CBC DAG. Depends on Phase 8 existing and on consented
+   participants being lined up, which is lead time Prince controls and should start early.
+
+Deferred deliberately: the Concept Bank's signed JSON export/import mock, which the charter
+scopes as a mock and places first in the order of sacrifice.
+
+Standing constraint: feature freeze is 27 August, 25 days out. Phase 9 must not be sacrificed.
+On the charter's order of sacrifice — frontend polish first, then Phase 8's breadth, then the
+export/import mock — Phase 8 narrowing to a single sub-domain is the realistic plan rather than
+the fallback.
 
 Deferred deliberately: the Concept Bank's signed JSON export/import mock, which the charter
 scopes as a mock and places first in the order of sacrifice.
