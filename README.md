@@ -142,6 +142,19 @@ another's router or repository, and that nothing below a composition root import
 were conventions checked by review until the API was found reaching into `knowledge_graph`'s
 ORM models and both routers into `kda.api`.
 
+The frontend has its own gate:
+
+```bash
+cd frontend
+npm ci
+npm run lint        # eslint, including the layer-direction rules
+npm run typecheck   # tsc --strict, with noUncheckedIndexedAccess
+npm test            # vitest
+npm run build
+```
+
+Node 22 is required and pinned in `frontend/.nvmrc`.
+
 ## Architecture
 
 The backend is organised by capability rather than by technical role. Each feature slice in
@@ -605,9 +618,76 @@ both routers were found doing exactly that.
 whose EM step silently yields NaN. Serving a mastery estimate from it would be worse than
 serving nothing. See ADR-0003.
 
+### Teacher dashboard
+
+**What it does.** Takes a learner and a component they failed, runs the trace, and shows both
+the reasoning and the graph it walked. This is the demo.
+
+**Run it:**
+
+```bash
+# terminal one
+cd backend && uv run uvicorn kda.api.main:app --port 8000
+
+# terminal two
+cd frontend && npm install && npm run dev     # http://localhost:5173
+```
+
+Vite proxies `/api` to port 8000, so the browser stays on one origin and there is no CORS
+configuration to get wrong in development or forget in production.
+
+**What is drawn, and what is not.** Only the ancestor closure of the failed component — the
+region the tracer could have walked. Drawing the whole 835-node graph would imply the walk
+weighed components it never reached, and would be an unreadable hairball besides. In practice
+that is tens of nodes.
+
+**Three node states, not two.** Mastered, not mastered, and **not assessed**. The third is the
+one that earns its place. `GET /api/v1/students/{id}/mastery` returns only components the
+learner has actually been probed at; anything absent is omitted rather than returned at its
+population prior, because a client that received a number for every component could not tell
+the two apart, and a dashboard colouring the whole graph from population averages would be
+showing the average learner's knowledge as though it were this one's. The states differ in
+fill, border and stroke pattern rather than in hue alone, so the distinction survives
+greyscale printing in a thesis and colour vision deficiency.
+
+**The reasoning gets equal billing with the picture.** The trace log sits beside the graph:
+every visited component, its posterior, its evidence source, and the verdict against a stated
+threshold. The charter's case for this system over a deep knowledge-tracing model rests on the
+halt being explainable, so the explanation is not tucked into a tooltip. Components whose
+parameters cannot support their verdict are marked, and the report distinguishes "some
+verdicts along the way are weak" from "the gap itself is weak" — those mean different things
+to a teacher deciding whether to act.
+
+**The layout is written, not imported.** `shared/lib/dagLayout.ts` assigns layers by longest
+path from a source, then orders each layer by the barycentre of its prerequisites. Ties break
+on the component id throughout, so the same diagnosis always draws the same way — a layout
+that shifted between renders would make two screenshots of one diagnosis look like two
+diagnoses. Fifteen tests cover it, including that no edge ever points backwards.
+
+**Responses are validated, not cast.** `shared/api/parse.ts` narrows each field and names the
+one that is wrong. Casting the response to its interface and trusting it would let a renamed
+field travel as `undefined` until something far away rendered a blank posterior, and the
+reader would blame the model rather than the transport.
+
+**A bug this phase found.** The HTTP trace was building one shared tracer from population
+priors, so it ignored the Concept Bank entirely — a returning learner was told they knew
+nothing, while the same dashboard displayed their banked mastery beside it. Tracers are now
+built per learner with priors seeded from the bank. Against real data, learner `131169` with
+three banked components now visits one component and halts "all mastered"; an unknown learner
+still gets the full 23-component cold-start walk.
+
+**Layer discipline.** `app → pages → features → entities → shared`, downward only, enforced by
+`no-restricted-imports` per layer rather than left to review — the same rule as ADR-0001 on the
+backend, which had already been found slipping there.
+
+**Not built.** The student practice flow, which is the other half of Phase 7. `entities/` holds
+only `mastery-state`; `knowledge-component` and `student` are not there because they would be
+empty wrappers over a string, and the charter says to create a directory when there is
+something to put in it.
+
 ### Not yet built
 
-The frontend (Phase 7) and the Rwandan CBC curriculum bootstrapping (Phase 8).
+The student practice flow (Phase 7) and the Rwandan CBC curriculum bootstrapping (Phase 8).
 
 ## Evaluation
 
