@@ -121,15 +121,26 @@ produces.
 
 ### Quality gate
 
-Every branch must pass all four before it is merged:
+Every branch must pass all of these before it is merged:
 
 ```bash
 cd backend
 uv run ruff check .
 uv run ruff format --check .
 uv run mypy --strict src/
+uv run lint-imports
 uv run pytest
+
+# The evaluation scripts are held to the same standard as the code they exercise.
+# They sit outside backend/, so the root ruff.toml is what makes both resolve to
+# one configuration.
+cd .. && uv run --project backend ruff check . && uv run --project backend ruff format --check .
 ```
+
+`lint-imports` checks the slice boundary rules from ADR-0001 — that no slice reaches into
+another's router or repository, and that nothing below a composition root imports one. These
+were conventions checked by review until the API was found reaching into `knowledge_graph`'s
+ORM models and both routers into `kda.api`.
 
 ## Architecture
 
@@ -423,11 +434,180 @@ uv run pytest src/kda/features/mastery -v
 **References.** Corbett & Anderson (1994) for the model; Baker, Corbett & Aleven (2008) for
 model degeneracy; Badrinath, Wang & Pardos (2021) for `pyBKT`. See the reference list below.
 
-### Everything else
+### Backward tracing
 
-*Not yet built.* Phases 3 through 10 add the backward tracer, diagnostic probes, the Concept
-Bank, the HTTP API, the frontend, and the Rwandan CBC curriculum bootstrapping. Each gets a
-section here as it lands.
+**What it does.** Takes a component a learner has failed and walks backward through its
+prerequisites to the earliest component the learner has not mastered but is equipped to learn.
+That component is the thing to teach.
+
+**The halt condition, and the two wrong answers it avoids.** The gap is not the first
+unmastered ancestor: the learner may not have mastered that one precisely because something
+beneath it is missing, so reteaching it builds on a hole. Nor is it the deepest unmastered
+ancestor: that sends a secondary-school learner back to counting objects because a posterior
+dipped. The useful stop is a component that is **unmastered and whose every direct
+prerequisite is mastered** — the earliest point at which teaching can succeed. A component
+with no prerequisites qualifies trivially, which is correct.
+
+```
+def _walk(component):
+    if mastered(component):
+        return None
+    for prerequisite in sorted(direct_prerequisites(component)):
+        earlier = _walk(prerequisite)
+        if earlier is not None:
+            return earlier
+    return component
+```
+
+**Why the traversal is safe.** The graph is validated acyclic at construction, so the walk
+terminates. Prerequisites are iterated in sorted order, because without it two runs on
+identical data could name different components when several branches qualify, and a diagnostic
+that is not reproducible is not defensible. A component reachable by several paths is assessed
+once: re-assessment could not change the verdict, and this graph has enough diamond structure
+that re-walking would be exponential. That memoisation is safe because an unmastered
+assessment always ends the walk, so a component reached twice was necessarily found mastered.
+`TraceDepthExceededError` bounds a runaway walk; on a validated DAG it should be unreachable,
+so reaching it means the graph did not come through `PrerequisiteGraph`.
+
+**Every halt explains itself.** A trace carries each visited component, its posterior, whether
+that posterior came from a fitted or a pooled parameter set, the verdict against a stated
+threshold, and — since ADR-0008 — how much the evidence at that component was worth:
+
+```
+student 131169 failed multiplying_fractions
+threshold 0.9500, visited 2 component(s)
+multiplying_fractions p=0.6867 [fitted, WEAK d=0.4817] NOT mastered
+  multiplying_fractions_0.5 p=0.9665 [fitted, WEAK d=0.4288] mastered
+earliest unmastered prerequisite: multiplying_fractions
+caution: 2 of 2 verdict(s) rest on parameters whose guess and slip rates leave them
+         barely able to tell mastery from guessing
+```
+
+**Discriminability.** `d = (1 − slip) − guess` is the difference between how often a master
+and a non-master answer correctly — what one probe is actually worth. It reaches 0 exactly
+when the fit becomes degenerate, so it and `is_degenerate` are two readings of the same
+quantity. Study 2 found this, not the traversal, to be what bounds the system: a component
+fitted with a guess rate near 0.44 cannot be shown unmastered by any number of probes. The
+tracer therefore reports it on every step and flags verdicts below 0.6 — the edge of the
+guess ≤ 0.30, slip ≤ 0.10 region the BKT literature treats as interpretable. **The walk is
+unchanged by the flag.** Reporting confidence is not the same as acting on it, and altering
+the halt condition would have invalidated everything already measured. See ADR-0008.
+
+**Interface.** `BackwardTracer(graph, mastery, threshold, depth_limit, weak_discriminability)`
+with `trace(student_id, failed_component) -> TraceResult`. `mastery` is a `MasteryProvider`
+protocol, which is what lets the same tracer run against stored posteriors, live probes, or a
+stub, with no knowledge of which.
+
+**Limitations.** One gap per trace, though a learner may have several. The threshold is a
+single global constant rather than per-component. Depth-first ordering means that when two
+branches both qualify, the alphabetically earlier one wins — reproducible, but arbitrary.
+
+### Diagnostic probes
+
+**What it does.** Rather than trusting a stored posterior, asks the learner. At each component
+the walk visits, probes are served until the posterior clears the threshold, the allowance
+runs out, or the session budget is spent.
+
+**How it plugs in without touching the tracer.** `ProbingMasteryProvider` satisfies the same
+`MasteryProvider` protocol the tracer already depends on. When the tracer asks for mastery at
+a component, this asks the learner instead of reading a prior. Selection stays behind the
+protocol and the traversal stays ignorant of it, which is what keeps the two testable apart.
+
+**What a probe is.** The Junyi release ships attempt logs but no item bank — no question text,
+no answer keys — so a probe replays a real held-out attempt rather than inventing one. Every
+response fed into a posterior is an outcome a real learner actually produced, which is what
+keeps study 2 reproducible from the dataset alone. Authored items for the CBC sub-domain
+arrive in Phase 8 behind the same `ProbeSource` protocol.
+
+**Adaptivity.** Probing stops as soon as the verdict is clear: the walk only needs to know
+which side of the threshold a component falls on, and asking again spends the learner's
+patience for nothing. A component that clears early costs fewer questions.
+
+**The budget is not a soft limit.** Phase 4 established, and study 2 quantified, that the
+session budget changes the diagnosis rather than degrading it. Components the budget cannot
+reach sit at their population priors, nearly all of which are below the threshold, so they
+read as unmastered and the walk runs on to a root. At a budget of 5, off-path errors dominate
+at 130 of 200 traces; at 160 they fall to 14. This is the single most important operational
+fact about the system.
+
+### Concept Bank
+
+**What it does.** Persists what a learner demonstrably knows, and seeds their next session
+from it.
+
+**Why.** A diagnostic session produces evidence about a person. Discarding it means every
+return visit restarts from population priors — the same collapse to the average learner that
+an exhausted probe budget produces. The bank is what stops that happening twice.
+
+**Three rules, each of which was a decision.**
+
+*Only probed components are banked.* An assessment that served no probes carries no evidence
+about this learner; its posterior is still the population prior. Banking it would manufacture
+a record of knowledge nobody demonstrated.
+
+*Seeding replaces only P(L₀).* Learn, guess and slip describe the component and the
+population, not the individual. Rewriting them from one learner's session would be fitting a
+four-parameter model to one person on a handful of observations.
+
+*`probes_served` accumulates; the verdict does not.* This is the offset `ReplayProbeSource`
+starts from, so a returning learner is asked something new rather than re-shown attempts whose
+evidence is already in their prior. Replacing it — which the repository originally did — lets
+a third session re-serve what the second already consumed: the posterior stays arithmetically
+correct while its inputs stop being independent, and confidence inflates with nothing visibly
+wrong. It was fixed for the first return and silently broken for every one after, and was
+found by running the demonstration rather than by reading the code.
+
+**Verify it yourself:**
+
+```bash
+uv run --project backend python -m kda.cli.session \
+    --student 131169 --failed-component division_2
+```
+
+Run it three times. The bank goes from empty to seeding priors, and the unseen-opportunity
+count falls 9 → 8 → 7. Before the fix above it held at 9 → 9 → 9.
+
+**Not built.** The signed JSON export/import between instances, which the charter scopes as a
+mock of the X-Road portability path, is deferred. Nothing in the repository claims otherwise.
+
+### HTTP API
+
+**What it does.** Exposes tracing and the graph under `/api/v1`, with pydantic contracts and
+domain-accurate error semantics.
+
+| Method | Path | Purpose |
+|---|---|---|
+| POST | `/api/v1/traces` | Trace a failed component to the earliest unmastered prerequisite |
+| GET | `/api/v1/graph` | The prerequisite graph as ingested, with structural statistics |
+| GET | `/api/v1/graph/components/{id}` | One component's direct prerequisites and full ancestry |
+| GET | `/health` | Liveness and the mastery backend in use |
+
+**POST for a trace.** A trace is a computation over a learner, not a fetched resource. Nothing
+is written, so it is safe to repeat; it is not idempotent in the REST sense only because its
+answer changes as the learner's evidence does.
+
+**Errors are mapped in exactly one place.** Slices raise their own exceptions and know nothing
+about HTTP; `kda/api/errors.py` decides what each means to a client, so a new caller cannot
+invent its own interpretation. `InsufficientOpportunitiesError` is a 422 rather than a 500 —
+the request is well formed, but the data cannot support the estimate it asks for, and that is
+a fact about the dataset the caller should see. `MasteryBackendError` is a 503: an
+installation that cannot produce trustworthy estimates should refuse to serve. Handler
+registration order matters, and is commented: `ComponentNotInGraphError` subclasses
+`KnowledgeGraphError`, so registering it second would report a lookup miss as a 500.
+
+**Routers are built, not imported.** Each slice exposes `build_router(provider)` and the
+composition root passes what it needs. A slice that imported `kda.api` to find its
+dependencies would invert the layering ADR-0001 sets out — the composition root knows about
+the slices, not the reverse. This is enforced by `lint-imports` rather than by review, after
+both routers were found doing exactly that.
+
+**Startup refuses rather than degrades.** The application will not serve on a pyBKT build
+whose EM step silently yields NaN. Serving a mastery estimate from it would be worse than
+serving nothing. See ADR-0003.
+
+### Not yet built
+
+The frontend (Phase 7) and the Rwandan CBC curriculum bootstrapping (Phase 8).
 
 ## Evaluation
 
@@ -435,7 +615,7 @@ No number appears in this section that was not produced by a script in `evaluati
 recorded in `evaluation/results/` together with its commit SHA, random seed, dataset
 checksums, and preprocessing configuration.
 
-Three studies are planned. Study 1 is measured; studies 2 and 3 arrive in Phase 9.
+Three studies are planned. Studies 1 and 2 are measured; study 3 arrives with Phase 9.
 
 ### Study 1 — predictive accuracy (measured)
 
@@ -490,10 +670,133 @@ with 34 of 527 below 0.60.
   not the whole graph.
 - One parameter set per component, shared across learners.
 
-### Studies 2 and 3 — not yet measured
+### Study 2 — gap-localisation accuracy (measured)
 
-Gap-localisation accuracy (simulated learners with an injected known missing prerequisite)
-and a usability instrument arrive in Phase 9.
+Reproduce:
+
+```bash
+uv run --project backend python evaluation/gap_localisation.py --learners 200
+```
+
+Requires the graph ingested and the fit stored, since it runs against both.
+
+**Method.** A real learner cannot supply this number: their actual missing prerequisite is
+the thing the system exists to infer, so scoring against it would assume the answer. Instead
+the study removes a prerequisite it chose. For each of 200 sampled failed components, one
+ancestor is drawn as the injected gap; the learner is then defined to have mastered every
+relevant component except that gap and whatever depends on it. Responses are generated from
+each component's own fitted parameters — a master answers correctly with probability
+1 − slip, a non-master with probability guess — so the evidence has the statistical shape of
+real responses rather than being uniformly right or wrong. The tracer then runs, and the
+trial counts as exact only if it halts on the injected component itself.
+
+Failed components are restricted to those with at least three estimable prerequisites. A
+component with one or two gives the walk almost nothing to get wrong, and including them
+would raise the figure without the tracer having done anything.
+
+**Why the result is a curve.** Accuracy is reported against the session probe budget rather
+than as one number, because the budget does not degrade the diagnosis gracefully — it moves
+it. A component whose posterior cannot reach the mastery threshold within the probes the
+session can still afford reads as unmastered, and the walk continues past it.
+
+**Result**, 200 simulated learners, five probes per component, seed 20260801:
+
+| Session budget | Exact | 95% CI (Wilson) | Mean probes | Mean components visited | Sessions hitting the budget |
+|---|---|---|---|---|---|
+| 5 | 0.025 | [0.011, 0.057] | 4.9 | 18.2 | 189 |
+| 10 | 0.025 | [0.011, 0.057] | 9.4 | 17.4 | 174 |
+| 20 | 0.055 | [0.031, 0.096] | 17.6 | 16.5 | 147 |
+| 40 | 0.085 | [0.054, 0.132] | 29.2 | 12.6 | 85 |
+| 80 | 0.120 | [0.082, 0.172] | 39.8 | 10.9 | 32 |
+| 160 | **0.135** | [0.094, 0.189] | 44.6 | 9.7 | 0 |
+
+At a budget of 160 no session is cut short, so 0.135 is the figure with the budget removed as
+a constraint entirely. It is a poor result and it is reported as one.
+
+**Where the other 86.5% go.** The failures are not spread evenly, and how they move with the
+budget is the informative part. At a budget of 160, of 200 trials: 27 exact, 140 halting
+*later* than the injected gap, 8 halting *earlier*, 14 off the path entirely, and 11 where
+the tracer concluded nothing was missing.
+
+| Session budget | Exact | Later than gap | Earlier than gap | Off path | No gap named |
+|---|---|---|---|---|---|
+| 5 | 5 | 9 | 45 | 130 | 11 |
+| 20 | 11 | 37 | 34 | 107 | 11 |
+| 80 | 24 | 114 | 11 | 40 | 11 |
+| 160 | 27 | 140 | 8 | 14 | 11 |
+
+Starving the budget produces overshoot: unprobed components sit at their priors, almost all
+of which are below the threshold, so everything reads unmastered and the walk runs to a root.
+That is why *off path* dominates at a budget of 5 and collapses to 14 by 160. Spending enough
+probes removes that failure almost entirely — but it does not convert those trials into exact
+hits. They become the opposite error: halting one or more steps *later* than the true gap,
+because the injected gap itself read as mastered.
+
+**Why the ceiling is not the budget.** The artifact records the mean fitted parameters at the
+injected gap grouped by outcome. At a budget of 160:
+
+| Outcome | n | Fitted P(L0) | Learns | Guesses | Slips |
+|---|---|---|---|---|---|
+| Exact | 27 | 0.493 | 0.107 | 0.379 | 0.124 |
+| Later than gap | 140 | 0.684 | 0.151 | 0.443 | 0.093 |
+| No gap named | 11 | 0.621 | 0.134 | 0.476 | 0.096 |
+
+The components the tracer overshoots are those whose fits start it off believing the learner
+already knows them and whose guess rate makes a wrong answer weak evidence to the contrary. A
+component fitted with a guess rate near 0.44 is one an unmastered learner answers correctly
+almost as often as a master does; no quantity of probes at that component will establish
+non-mastery. The limit is the discriminative power of the fitted parameters, not the
+traversal.
+
+Running the study again with fifteen probes per component instead of five confirms this and
+makes it worse, not better: exact accuracy falls to 0.080 at a budget of 320, and the count
+halting later than the gap is *the same 140 trials*. Additional probing at a low-discrimination
+component drives the posterior up, because BKT's learning transition raises it on every
+opportunity while weak evidence barely lowers it. That artifact is kept alongside the first.
+
+**Across mastery thresholds.** ADR-0007 chose 0.95 from Corbett and Anderson's mastery
+criterion and asked that this study report across a range rather than at that value alone.
+Exact localisation at the widest budget, same 200 learners:
+
+| Threshold | Exact | Mean probes to halt |
+|---|---|---|
+| 0.80 | 0.050 | 16.0 |
+| 0.85 | 0.065 | 22.1 |
+| 0.90 | 0.070 | 28.0 |
+| **0.95** | **0.135** | **44.6** |
+| 0.99 | 0.135 | 68.8 |
+
+The threshold picked from the literature turns out to be the one to pick on the evidence too:
+0.95 beats everything below it, and 0.99 matches it only by spending 54% more probes to reach
+the same answer. This is worth stating carefully — 0.95 was fixed in ADR-0007 before this
+study existed, so the agreement is a check on the choice, not a justification constructed
+after it. Lower thresholds do worse for the reason the rest of this section describes: they
+declare components mastered on weaker evidence, so the walk halts later still.
+
+**What this does and does not establish.** It measures the traversal, the halt condition and
+the probe budget working together on responses drawn from parameters fitted to Junyi. It does
+not measure how well BKT models real people; study 1 does that, separately. The traversal
+itself is sound — at a saturated budget the walk reaches the right region, with overshoot down
+to 8 of 200 and off-path errors to 14 — and what remains is a measurement problem at the
+individual component.
+
+**Limitations.**
+
+- Simulated learners, not real ones. The learner model and the scoring model are the same
+  BKT parameters, which is favourable to the system in a way real learners would not be.
+- The 11 trials naming no gap at all are cases where the diagnostic contradicts its own
+  premise, reporting that the learner has mastered the component they are recorded as having
+  failed. Every one of them has a fitted P(L0) high enough to clear the threshold on weak
+  evidence.
+- One injected gap per learner. Real learners have several.
+- Both artifacts record their commit with a `-dirty` suffix: they were produced from the
+  working tree before the branch was committed. Re-running from a clean checkout at the merge
+  commit reproduces the same values with a clean SHA, since every stochastic step is seeded.
+
+### Study 3 — not yet measured
+
+The usability instrument (System Usability Scale, 5–8 participants) and the expert review of
+the bootstrapped CBC DAG arrive with Phase 9.
 
 ## Data and privacy
 
