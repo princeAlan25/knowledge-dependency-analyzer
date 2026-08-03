@@ -146,6 +146,11 @@ class LanguageModelProposer:
         body = {
             "model": self._model,
             "temperature": self._temperature,
+            # Explicitly off. OmniRoute streams by default, and a Server-Sent Events body is
+            # not the single JSON object an OpenAI-compatible response is usually assumed to
+            # be. Asking for one answer rather than a token feed is both what this needs and
+            # portable across gateways that default the other way.
+            "stream": False,
             "messages": [
                 {"role": "system", "content": SYSTEM_PROMPT},
                 {
@@ -207,7 +212,20 @@ class LanguageModelProposer:
                     f"{response.text[:300]}"
                 )
 
-            return _read_completion(response.json())
+            # A body that is not the single JSON object expected - a stream, an HTML error
+            # page from something in front of the gateway - is an unreadable answer, not a
+            # crash. One bad response must not cost a sweep of hundreds.
+            try:
+                payload = response.json()
+            except ValueError:
+                logger.warning(
+                    "llm_response_not_json",
+                    content_type=response.headers.get("content-type", ""),
+                    body=response.text[:300],
+                )
+                return "", ""
+
+            return _read_completion(payload)
 
         raise LanguageModelError(f"no answer after {self._max_attempts} attempt(s): {last}")
 

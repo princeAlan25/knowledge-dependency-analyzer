@@ -49,7 +49,9 @@ class Settings(BaseSettings):
     # are rebuilt from. See ADR-0009.
     llm_temperature: float = Field(default=0.0, ge=0.0, le=2.0)
 
-    llm_timeout_seconds: float = Field(default=60.0, gt=0.0)
+    # Generous, because the free providers behind the gateway are slow and a request that
+    # times out has still spent the allowance.
+    llm_timeout_seconds: float = Field(default=120.0, gt=0.0)
 
     # Free tiers rate-limit hard, and a sweep of a sub-domain is hundreds of calls.
     llm_max_attempts: int = Field(default=5, ge=1)

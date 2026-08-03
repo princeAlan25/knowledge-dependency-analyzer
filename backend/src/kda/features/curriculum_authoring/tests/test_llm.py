@@ -233,6 +233,49 @@ class TestFailures:
 
         assert list(proposer.propose([(kc("a"), kc("b"))])) == []
 
+    def test_streaming_is_asked_off_explicitly(self) -> None:
+        """OmniRoute streams by default, and a Server-Sent Events body is not one JSON object."""
+        proposer, seen = proposer_for([reply('{"relation":"unrelated","confidence":0.5}')])
+
+        list(proposer.propose([(kc("a"), kc("b"))]))
+
+        assert json.loads(seen[0].content)["stream"] is False
+
+    def test_a_streamed_body_is_unreadable_rather_than_a_crash(self) -> None:
+        """Defence in depth: a gateway that streams anyway must not kill a sweep of hundreds."""
+        chunks = (
+            'data: {"choices":[{"delta":{"content":"{"}}]}\n\n'
+            'data: {"choices":[{"delta":{"content":"}"}}]}\n\ndata: [DONE]\n\n'
+        )
+
+        def handle(request: httpx.Request) -> httpx.Response:
+            del request
+            return httpx.Response(200, text=chunks, headers={"content-type": "text/event-stream"})
+
+        client = httpx.Client(
+            transport=httpx.MockTransport(handle), base_url="https://gateway.test"
+        )
+        proposer = LanguageModelProposer(
+            client=client, model="m", sub_domain="s", sleep=lambda attempt: None
+        )
+
+        assert list(proposer.propose([(kc("a"), kc("b"))])) == []
+        assert proposer.unparseable == 1
+
+    def test_an_html_error_page_is_unreadable_rather_than_a_crash(self) -> None:
+        def handle(request: httpx.Request) -> httpx.Response:
+            del request
+            return httpx.Response(200, text="<html>Bad Gateway</html>")
+
+        client = httpx.Client(
+            transport=httpx.MockTransport(handle), base_url="https://gateway.test"
+        )
+        proposer = LanguageModelProposer(
+            client=client, model="m", sub_domain="s", sleep=lambda attempt: None
+        )
+
+        assert list(proposer.propose([(kc("a"), kc("b"))])) == []
+
     def test_a_run_without_a_model_is_refused(self) -> None:
         client = httpx.Client(base_url="https://gateway.test")
 
