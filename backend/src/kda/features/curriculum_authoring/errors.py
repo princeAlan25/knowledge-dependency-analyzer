@@ -16,6 +16,21 @@ class UnknownConceptError(CurriculumAuthoringError):
         self.sub_domain = sub_domain
 
 
+class UnknownSubDomainError(CurriculumAuthoringError):
+    """Nothing has been imported under this sub-domain name.
+
+    An ordinary lookup miss, not a fault in the data: distinct from `UnknownConceptError`,
+    which means a proposal named a concept outside the list it was supposed to cover.
+    """
+
+    def __init__(self, sub_domain: str) -> None:
+        super().__init__(
+            f"no candidate curriculum has been imported for {sub_domain!r}. Import one with "
+            "kda.features.curriculum_authoring.import_cli before reviewing it."
+        )
+        self.sub_domain = sub_domain
+
+
 class SelfPrerequisiteError(CurriculumAuthoringError):
     def __init__(self, concept: KnowledgeComponentId) -> None:
         super().__init__(

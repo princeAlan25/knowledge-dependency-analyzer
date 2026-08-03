@@ -9,13 +9,18 @@
  */
 
 import type {
+  Agreement,
+  Candidate,
   EvidenceSource,
   MasteryState,
   PrerequisiteEdge,
   PrerequisiteGraph,
+  Provenance,
+  Review,
   StudentMastery,
   Trace,
   TraceStep,
+  Verdict,
 } from "./contracts";
 import {
   asArray,
@@ -42,6 +47,7 @@ export class ApiError extends Error {
 const BASE = "/api/v1";
 const EVIDENCE_SOURCES = ["fitted", "pooled", "none"] as const satisfies readonly EvidenceSource[];
 const HALT_REASONS = ["gap_found", "all_mastered"] as const;
+const VERDICTS = ["accept", "reject", "reverse"] as const satisfies readonly Verdict[];
 
 async function request(path: string, init?: RequestInit): Promise<unknown> {
   const response = await fetch(`${BASE}${path}`, {
@@ -145,6 +151,140 @@ export function toStudentMastery(value: unknown): StudentMastery {
       toMasteryState(entry, `mastery.assessed[${String(index)}]`),
     ),
   };
+}
+
+function toProvenance(value: unknown, path: string): Provenance {
+  const provenance = asRecord(value, path);
+  return {
+    model: asString(provenance.model, `${path}.model`),
+    promptVersion: asString(provenance.prompt_version, `${path}.prompt_version`),
+    temperature: asNumber(provenance.temperature, `${path}.temperature`),
+    requestedAt: asString(provenance.requested_at, `${path}.requested_at`),
+    rawResponse: asString(provenance.raw_response, `${path}.raw_response`),
+  };
+}
+
+export function toCandidate(value: unknown): Candidate {
+  const body = asRecord(value, "candidate");
+  return {
+    subDomain: asString(body.sub_domain, "candidate.sub_domain"),
+    source: asString(body.source, "candidate.source"),
+    concepts: asArray(body.concepts, "candidate.concepts").map((entry, index) => {
+      const path = `candidate.concepts[${String(index)}]`;
+      const concept = asRecord(entry, path);
+      return {
+        conceptId: asString(concept.concept_id, `${path}.concept_id`),
+        displayName: asString(concept.display_name, `${path}.display_name`),
+      };
+    }),
+    edges: asArray(body.edges, "candidate.edges").map((entry, index) => {
+      const path = `candidate.edges[${String(index)}]`;
+      const edge = asRecord(entry, path);
+      return {
+        prerequisiteId: asString(edge.prerequisite_id, `${path}.prerequisite_id`),
+        dependentId: asString(edge.dependent_id, `${path}.dependent_id`),
+        relation: asString(edge.relation, `${path}.relation`),
+        confidence: asNumber(edge.confidence, `${path}.confidence`),
+        provenance: toProvenance(edge.provenance, `${path}.provenance`),
+      };
+    }),
+    removed: asArray(body.removed, "candidate.removed").map((entry, index) => {
+      const path = `candidate.removed[${String(index)}]`;
+      const removed = asRecord(entry, path);
+      return {
+        prerequisiteId: asString(removed.prerequisite_id, `${path}.prerequisite_id`),
+        dependentId: asString(removed.dependent_id, `${path}.dependent_id`),
+        reason: asString(removed.reason, `${path}.reason`),
+        detail: asString(removed.detail, `${path}.detail`),
+        confidence: asNumber(removed.confidence, `${path}.confidence`),
+      };
+    }),
+  };
+}
+
+function toReview(value: unknown, path: string): Review {
+  const review = asRecord(value, path);
+  return {
+    reviewer: asString(review.reviewer, `${path}.reviewer`),
+    prerequisiteId: asString(review.prerequisite_id, `${path}.prerequisite_id`),
+    dependentId: asString(review.dependent_id, `${path}.dependent_id`),
+    verdict: asOneOf(review.verdict, VERDICTS, `${path}.verdict`),
+    note: asString(review.note, `${path}.note`),
+    reviewedAt: asString(review.reviewed_at, `${path}.reviewed_at`),
+  };
+}
+
+export function toAgreement(value: unknown): Agreement {
+  const body = asRecord(value, "agreement");
+  return {
+    subDomain: asString(body.sub_domain, "agreement.sub_domain"),
+    modelExpert: asArray(body.model_expert, "agreement.model_expert").map((entry, index) => {
+      const path = `agreement.model_expert[${String(index)}]`;
+      const result = asRecord(entry, path);
+      return {
+        reviewer: asString(result.reviewer, `${path}.reviewer`),
+        reviewed: asNumber(result.reviewed, `${path}.reviewed`),
+        accepted: asNumber(result.accepted, `${path}.accepted`),
+        rejected: asNumber(result.rejected, `${path}.rejected`),
+        reversedCount: asNumber(result.reversed_count, `${path}.reversed_count`),
+        proposed: asNumber(result.proposed, `${path}.proposed`),
+        acceptanceRate: asNumber(result.acceptance_rate, `${path}.acceptance_rate`),
+        directionErrorRate: asNumber(result.direction_error_rate, `${path}.direction_error_rate`),
+        coverage: asNumber(result.coverage, `${path}.coverage`),
+      };
+    }),
+    interRater: asArray(body.inter_rater, "agreement.inter_rater").map((entry, index) => {
+      const path = `agreement.inter_rater[${String(index)}]`;
+      const result = asRecord(entry, path);
+      return {
+        first: asString(result.first, `${path}.first`),
+        second: asString(result.second, `${path}.second`),
+        compared: asNumber(result.compared, `${path}.compared`),
+        agreed: asNumber(result.agreed, `${path}.agreed`),
+        rawAgreement: asNumber(result.raw_agreement, `${path}.raw_agreement`),
+        kappa: asNumber(result.kappa, `${path}.kappa`),
+      };
+    }),
+    interRaterNote: asNullableString(body.inter_rater_note, "agreement.inter_rater_note"),
+  };
+}
+
+export async function fetchCandidate(subDomain: string): Promise<Candidate> {
+  return toCandidate(await request(`/curriculum/${encodeURIComponent(subDomain)}`));
+}
+
+export async function fetchReviews(subDomain: string): Promise<Review[]> {
+  const body = await request(`/curriculum/${encodeURIComponent(subDomain)}/reviews`);
+  return asArray(body, "reviews").map((entry, index) => toReview(entry, `reviews[${String(index)}]`));
+}
+
+export async function fetchAgreement(subDomain: string): Promise<Agreement> {
+  return toAgreement(await request(`/curriculum/${encodeURIComponent(subDomain)}/agreement`));
+}
+
+export async function recordReview(
+  subDomain: string,
+  review: {
+    reviewer: string;
+    prerequisiteId: string;
+    dependentId: string;
+    verdict: Verdict;
+    note: string;
+  },
+): Promise<Review> {
+  return toReview(
+    await request(`/curriculum/${encodeURIComponent(subDomain)}/reviews`, {
+      method: "PUT",
+      body: JSON.stringify({
+        reviewer: review.reviewer,
+        prerequisite_id: review.prerequisiteId,
+        dependent_id: review.dependentId,
+        verdict: review.verdict,
+        note: review.note,
+      }),
+    }),
+    "review",
+  );
 }
 
 export async function fetchGraph(): Promise<PrerequisiteGraph> {

@@ -41,10 +41,24 @@ class RemovalReason(Enum):
 
 @dataclass(frozen=True, slots=True)
 class RemovedEdge:
-    prerequisite: KnowledgeComponentId
-    dependent: KnowledgeComponentId
+    """An edge refinement cut, carrying the proposal it cut.
+
+    The whole proposal rather than just its endpoints: a lecturer looking at what was removed
+    needs the model's confidence and its raw answer as much as for an edge that survived, and
+    without them a removal could not be stored or audited.
+    """
+
+    proposal: EdgeProposal
     reason: RemovalReason
     detail: str
+
+    @property
+    def prerequisite(self) -> KnowledgeComponentId:
+        return self.proposal.prerequisite
+
+    @property
+    def dependent(self) -> KnowledgeComponentId:
+        return self.proposal.dependent
 
     def render(self) -> str:
         return f"{self.prerequisite} -> {self.dependent} [{self.reason.value}] {self.detail}"
@@ -202,9 +216,4 @@ def _break_cycles(
 
 
 def _removal(proposal: EdgeProposal, reason: RemovalReason, detail: str) -> RemovedEdge:
-    return RemovedEdge(
-        prerequisite=proposal.prerequisite,
-        dependent=proposal.dependent,
-        reason=reason,
-        detail=detail,
-    )
+    return RemovedEdge(proposal=proposal, reason=reason, detail=detail)

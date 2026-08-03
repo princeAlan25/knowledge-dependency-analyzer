@@ -11,6 +11,7 @@ from kda.features.backward_tracing import (
     TraceDepthExceededError,
     UnknownStartComponentError,
 )
+from kda.features.curriculum_authoring.errors import UnknownSubDomainError
 from kda.features.knowledge_graph import ComponentNotInGraphError, KnowledgeGraphError
 from kda.features.mastery import MasteryBackendError
 from kda.features.mastery.errors import (
@@ -51,6 +52,11 @@ def register_error_handlers(app: FastAPI) -> None:
     async def _not_in_graph(request: Request, error: ComponentNotInGraphError) -> JSONResponse:
         del request
         return _problem(404, "unknown_component", str(error))
+
+    @app.exception_handler(UnknownSubDomainError)
+    async def _unknown_sub_domain(request: Request, error: UnknownSubDomainError) -> JSONResponse:
+        del request
+        return _problem(404, "unknown_sub_domain", str(error))
 
     @app.exception_handler(TraceDepthExceededError)
     async def _depth(request: Request, error: TraceDepthExceededError) -> JSONResponse:

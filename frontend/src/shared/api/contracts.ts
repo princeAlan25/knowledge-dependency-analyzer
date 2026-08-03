@@ -62,6 +62,86 @@ export interface MasteryState {
   readonly confirmedAt: string;
 }
 
+export type Verdict = "accept" | "reject" | "reverse";
+
+export interface Provenance {
+  readonly model: string;
+  readonly promptVersion: string;
+  readonly temperature: number;
+  readonly requestedAt: string;
+  /** What the model actually returned. Shown so a hedged answer is not mistaken for a firm one. */
+  readonly rawResponse: string;
+}
+
+export interface CandidateEdge {
+  readonly prerequisiteId: string;
+  readonly dependentId: string;
+  readonly relation: string;
+  readonly confidence: number;
+  readonly provenance: Provenance;
+}
+
+export interface RemovedCandidateEdge {
+  readonly prerequisiteId: string;
+  readonly dependentId: string;
+  readonly reason: string;
+  readonly detail: string;
+  readonly confidence: number;
+}
+
+export interface CurriculumConcept {
+  readonly conceptId: string;
+  /** The name as written in the syllabus, which is what the lecturer reads. */
+  readonly displayName: string;
+}
+
+export interface Candidate {
+  readonly subDomain: string;
+  readonly source: string;
+  readonly concepts: readonly CurriculumConcept[];
+  readonly edges: readonly CandidateEdge[];
+  /** What refinement cut before the lecturer saw it, and why. */
+  readonly removed: readonly RemovedCandidateEdge[];
+}
+
+export interface Review {
+  readonly reviewer: string;
+  readonly prerequisiteId: string;
+  readonly dependentId: string;
+  readonly verdict: Verdict;
+  readonly note: string;
+  readonly reviewedAt: string;
+}
+
+export interface ModelExpertAgreement {
+  readonly reviewer: string;
+  readonly reviewed: number;
+  readonly accepted: number;
+  readonly rejected: number;
+  readonly reversedCount: number;
+  readonly proposed: number;
+  readonly acceptanceRate: number;
+  readonly directionErrorRate: number;
+  readonly coverage: number;
+}
+
+export interface InterRaterAgreement {
+  readonly first: string;
+  readonly second: string;
+  readonly compared: number;
+  readonly agreed: number;
+  readonly rawAgreement: number;
+  readonly kappa: number;
+}
+
+export interface Agreement {
+  readonly subDomain: string;
+  readonly modelExpert: readonly ModelExpertAgreement[];
+  readonly interRater: readonly InterRaterAgreement[];
+  /** Present when inter-rater agreement could not be computed, saying why. */
+  readonly interRaterNote: string | null;
+}
+
 export interface StudentMastery {
   readonly studentId: string;
   /**

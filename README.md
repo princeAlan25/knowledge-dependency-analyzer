@@ -630,8 +630,11 @@ the reasoning and the graph it walked. This is the demo.
 cd backend && uv run uvicorn kda.api.main:app --port 8000
 
 # terminal two
-cd frontend && npm install && npm run dev     # http://localhost:5173
+cd frontend && ./npm.sh install && ./npm.sh run dev     # http://localhost:5173
 ```
+
+Use `./npm.sh`, not `npm`. WSL inherits a Windows npm shim on its PATH which shadows the
+nvm-managed Node and fails with `exec: node: not found`.
 
 Vite proxies `/api` to port 8000, so the browser stays on one origin and there is no CORS
 configuration to get wrong in development or forget in production.
@@ -748,9 +751,68 @@ so a candidate DAG rebuildable only by asking again would not be reproducible fr
 checkout. The adapter's job is to write each answer into that record with its model id, prompt
 version, temperature, seed and raw response.
 
-**Not built.** Persistence, the HTTP surface and the lecturer's review screen. The screen is
-what a lecturer actually uses and needs the candidate and its verdicts stored rather than
-passed as files. See ADR-0009.
+### The review screen
+
+**What it does.** A lecturer opens `#/review`, names themselves, and works through the
+candidate relations one at a time. Each verdict saves as it is given.
+
+**Run it:**
+
+```bash
+cd backend
+uv run alembic upgrade head
+
+# Import a candidate for the reviewer to work through. The concept list and the proposals
+# must describe the same sub-domain: pairing the real S1-S2 concept list with the synthetic
+# fractions proposals imports 26 concepts and zero relations, because none of the pairs match.
+uv run python -m kda.features.curriculum_authoring.import_cli \
+    --concepts ../docs/examples/example-concepts.txt \
+    --proposals ../docs/examples/example-proposals.jsonl \
+    --sub-domain fractions
+
+uv run uvicorn kda.api.main:app --port 8000
+```
+
+In a second terminal:
+
+```bash
+cd frontend
+./npm.sh install      # ./npm.sh, not npm: see below
+./npm.sh run dev      # http://localhost:5173/#/review
+```
+
+`npm.sh` runs npm from the nvm-managed Node 22. WSL inherits a Windows npm shim on its PATH
+that shadows it and fails with `exec: node: not found`, so plain `npm` does not work in this
+checkout. The real `linear_equations` sub-domain imports its concepts today but has no
+relations to review until a model has been asked about its 650 pairs.
+
+**One relation at a time, not a table.** A dense grid of every proposal invites clicking down
+a column. Each verdict is a judgement, and it deserves the model's confidence and its raw
+answer in front of it — which is what distinguishes a firm response from a hedged one the
+parser flattened into a number. The raw response is one click away on every card.
+
+**Reverse is a first-class verdict**, beside accept and reject. A model that finds a real
+relation and points it the wrong way is failing differently from one that invents a relation,
+and the screen reports `direction_error_rate` apart from the acceptance rate for that reason.
+
+**What the pipeline removed is shown, not hidden.** Contradictions and broken cycles are
+listed with the reason each was cut. The lecturer is judging what the model proposed, and a
+stage that quietly tidied the proposals first would have them reviewing this pipeline instead.
+
+**Both statistics update live, and stay apart.** Model-expert agreement and inter-rater
+agreement have their own headings, because they answer different questions and conflating them
+would be the easiest way to overstate the result. Raw agreement sits beside kappa, since kappa
+is a correction to it. With one reviewer, inter-rater agreement is **absent with a note saying
+why** rather than shown as zero.
+
+**Verdicts are keyed by reviewer and edge.** Two lecturers judging the same relation leave two
+rows, which is what inter-rater agreement needs; one lecturer changing their mind leaves one.
+Re-importing a candidate replaces the proposals but keeps the verdicts, because a verdict is
+about a relation, not about the import that carried it.
+
+**Not built.** The live model adapter, by decision. Everything else is in place for it: it
+plugs into `EdgeProposer` and writes its answers into the recorded file the pipeline already
+reads.
 
 ### Not yet built
 
