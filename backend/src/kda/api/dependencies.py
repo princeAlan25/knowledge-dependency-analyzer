@@ -5,7 +5,7 @@ they are loaded on first use rather than per request. `reset_state` exists so a 
 rebuild them against its own database.
 """
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterator, Mapping
 from dataclasses import replace
 from functools import lru_cache
 
@@ -17,6 +17,10 @@ from kda.features.concept_bank import (
     seed_priors,
 )
 from kda.features.concept_bank.router import BankReader
+from kda.features.curriculum_authoring.repository import (
+    CurriculumRepository,
+    SqlAlchemyCurriculumRepository,
+)
 from kda.features.knowledge_graph import PrerequisiteGraph, SqlAlchemyKnowledgeGraphRepository
 from kda.features.mastery.provider import StoredParameterMasteryProvider
 from kda.features.mastery.repository import (
@@ -50,6 +54,18 @@ def _read_bank(student_id: str) -> Mapping[KnowledgeComponentId, ConceptBankEntr
 
 def get_bank_reader() -> BankReader:
     return _read_bank
+
+
+def get_curriculum_repository() -> Iterator[CurriculumRepository]:
+    """A repository per request, on its own session.
+
+    A generator dependency rather than a cached value: reviews are written as a lecturer
+    works, so unlike the graph and the parameters this is not read-mostly. `session_scope`
+    commits when the request finishes and rolls back if it raised, so a failed review leaves
+    nothing half-written.
+    """
+    with session_scope() as session:
+        yield SqlAlchemyCurriculumRepository(session)
 
 
 def tracer_for(student_id: str) -> BackwardTracer:

@@ -3,7 +3,12 @@ from datetime import UTC, datetime
 import pytest
 from fastapi.testclient import TestClient
 
-from kda.api.dependencies import get_bank_reader, get_graph, get_tracer_factory
+from kda.api.dependencies import (
+    get_bank_reader,
+    get_curriculum_repository,
+    get_graph,
+    get_tracer_factory,
+)
 from kda.api.main import create_app
 from kda.domain import KnowledgeComponentId, Probability
 from kda.features.backward_tracing import BackwardTracer, Evidence, MasteryEvidence
@@ -44,6 +49,14 @@ def banked(component: str, posterior: float) -> ConceptBankEntry:
 BANK = {kc("a"): banked("a", 0.42), kc("b"): banked("b", 0.97)}
 
 
+class EmptyCurriculumRepository:
+    """Nothing imported, which is what the 404 mapping below is about."""
+
+    def load_concepts(self, sub_domain: str) -> None:
+        del sub_domain
+        return None
+
+
 @pytest.fixture
 def client() -> TestClient:
     graph = PrerequisiteGraph(
@@ -61,6 +74,7 @@ def client() -> TestClient:
     app.dependency_overrides[get_bank_reader] = lambda: (
         lambda student_id: BANK if student_id == "s1" else {}
     )
+    app.dependency_overrides[get_curriculum_repository] = lambda: EmptyCurriculumRepository()
     return TestClient(app)
 
 
@@ -179,6 +193,18 @@ def test_a_learner_with_no_history_is_empty_not_a_404(client: TestClient) -> Non
 
     assert response.status_code == 200
     assert response.json()["assessed"] == []
+
+
+def test_an_unimported_sub_domain_is_a_404_not_a_500(client: TestClient) -> None:
+    """The mapping lives here because that is where domain errors become status codes.
+
+    Without an explicit handler this would be a 500: the error subclasses
+    CurriculumAuthoringError, which nothing else catches.
+    """
+    response = client.get("/api/v1/curriculum/never_imported")
+
+    assert response.status_code == 404
+    assert response.json()["title"] == "unknown_sub_domain"
 
 
 def test_the_openapi_document_describes_every_endpoint(client: TestClient) -> None:

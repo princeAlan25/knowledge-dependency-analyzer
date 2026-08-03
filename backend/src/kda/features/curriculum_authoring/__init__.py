@@ -14,6 +14,7 @@ from kda.features.curriculum_authoring.errors import (
     SelfPrerequisiteError,
     SingleReviewerError,
     UnknownConceptError,
+    UnknownSubDomainError,
 )
 from kda.features.curriculum_authoring.proposals import (
     ConceptList,
@@ -35,6 +36,10 @@ from kda.features.curriculum_authoring.refinement import (
     RemovedEdge,
     refine,
 )
+from kda.features.curriculum_authoring.repository import (
+    CurriculumRepository,
+    SqlAlchemyCurriculumRepository,
+)
 from kda.features.curriculum_authoring.review import (
     EdgeReview,
     ValidatedGraph,
@@ -47,6 +52,7 @@ __all__ = [
     "CandidateGraph",
     "ConceptList",
     "CurriculumAuthoringError",
+    "CurriculumRepository",
     "EdgeProposal",
     "EdgeProposer",
     "EdgeReview",
@@ -62,7 +68,9 @@ __all__ = [
     "RemovedEdge",
     "SelfPrerequisiteError",
     "SingleReviewerError",
+    "SqlAlchemyCurriculumRepository",
     "UnknownConceptError",
+    "UnknownSubDomainError",
     "ValidatedGraph",
     "Verdict",
     "apply_reviews",

@@ -217,6 +217,23 @@ forbidden_modules = [
 ]
 
 [[tool.importlinter.contracts]]
+name = "curriculum_authoring reaches no other slice's router or repository"
+type = "forbidden"
+# Direct imports only. ADR-0001 forbids reaching *into* another slice, not depending on one:
+# importing a slice's public surface necessarily pulls its internals in transitively, and
+# flagging that would forbid the cross-slice access the ADR explicitly permits.
+allow_indirect_imports = true
+source_modules = ["kda.features.curriculum_authoring"]
+forbidden_modules = [
+    "kda.features.backward_tracing.router",
+    "kda.features.concept_bank.repository",
+    "kda.features.diagnostics",
+    "kda.features.knowledge_graph.repository",
+    "kda.features.knowledge_graph.router",
+    "kda.features.mastery.repository",
+]
+
+[[tool.importlinter.contracts]]
 name = "The domain layer depends on nothing in the system"
 type = "forbidden"
 source_modules = ["kda.domain"]
