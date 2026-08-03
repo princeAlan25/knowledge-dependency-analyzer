@@ -810,9 +810,59 @@ rows, which is what inter-rater agreement needs; one lecturer changing their min
 Re-importing a candidate replaces the proposals but keeps the verdicts, because a verdict is
 about a relation, not about the import that carried it.
 
-**Not built.** The live model adapter, by decision. Everything else is in place for it: it
-plugs into `EdgeProposer` and writes its answers into the recorded file the pipeline already
-reads.
+### Asking the model
+
+**What it does.** Sweeps every ordered pair in a sub-domain, asks a language model whether the
+first concept must be mastered before the second, and appends each answer to the recorded file
+as it arrives.
+
+**Through OmniRoute**, a self-hosted MIT-licensed gateway that fronts many providers behind one
+OpenAI-compatible endpoint. It runs locally and needs no credentials, so no key leaves the
+machine and none is required to start:
+
+```bash
+npm install -g omniroute && omniroute      # dashboard and API on port 20128
+```
+
+The adapter speaks the OpenAI-compatible chat completions API, so any other gateway works by
+changing `KDA_LLM_BASE_URL` alone — the provider is configuration, not a code path.
+
+```bash
+export KDA_LLM_MODEL=auto/cheap       # no default: a result must name what produced it
+# export KDA_LLM_API_KEY=...          # only if your gateway wants one
+# export KDA_LLM_BASE_URL=...         # defaults to http://localhost:20128/v1
+
+cd backend
+uv run python -m kda.features.curriculum_authoring.generate_cli \
+    --concepts ../docs/curriculum/linear-equations-s1-s2.txt \
+    --proposals ../docs/curriculum/linear-equations-proposals.jsonl \
+    --sub-domain linear_equations --limit 20      # try a few before committing to 650
+```
+
+**What answered is recorded, not what was asked for.** OmniRoute's `auto` aliases route across
+providers per call, so one sweep can be answered by several different models. Each proposal
+records the model the gateway reports, falling back to the requested name only when it does
+not say. Recording the alias would leave the thesis unable to name what produced its result.
+
+**Resumable, because it will need to be.** Twenty-six concepts is 650 ordered pairs, and a
+free tier rate-limits long before that. Every answer is appended and flushed the moment it
+arrives, and a re-run asks only what is still missing — an interrupted sweep costs nothing
+already paid for. Rate limits and transient server errors are retried with exponential
+backoff; a 401 is not, since it will not fix itself and retrying wastes the allowance.
+
+**Nothing is invented when an answer cannot be read.** Models wrap JSON in code fences and add
+prose, which is tolerated. A relation outside the schema, or a confidence outside [0, 1], is
+not: no proposal is produced, the pair stays unanswered, `coverage` reports it, and a later
+run retries it. Inventing a reading would put a fabricated answer into the evidence.
+
+**A key, where one is needed, is a `SecretStr`** and travels in a header. It cannot reach a log
+line, a traceback or an artifact through an accidental repr, and there is a test asserting
+that. An empty key is legitimate rather than refused, because OmniRoute needs none.
+
+**Why the record and not the model is authoritative.** Sampling is not reproducible even at
+temperature zero, and free-tier models are revised and withdrawn without notice. The file the
+sweep writes is what every later stage reads, so the thesis reports what was actually said
+rather than what the model would say today. See ADR-0009.
 
 ### Not yet built
 
