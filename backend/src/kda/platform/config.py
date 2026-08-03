@@ -29,17 +29,19 @@ class Settings(BaseSettings):
     # ADR-0008 and the constant in features/backward_tracing/tracer.py.
     weak_discriminability: float = Field(default=0.6, ge=0.0, le=1.0)
 
-    # Phase 8 asks a language model about prerequisite pairs. The gateway is spoken to over
-    # the OpenAI-compatible chat completions API, so the provider is configuration rather than
-    # code: OpenRouter by default, any compatible endpoint by changing the base URL.
-    llm_base_url: str = "https://openrouter.ai/api/v1"
+    # Phase 8 asks a language model about prerequisite pairs, through OmniRoute: a
+    # self-hosted, MIT-licensed gateway fronting many providers over one OpenAI-compatible
+    # endpoint. Default is its local address. Any compatible endpoint works by changing this,
+    # so the provider stays configuration rather than code.
+    llm_base_url: str = "http://localhost:20128/v1"
 
     # No default model on purpose. A result has to name the model that produced it, and a
     # default here would let a run happen without anyone choosing - or recording - which.
     llm_model: str = ""
 
-    # SecretStr so the key cannot reach a log line, a traceback, or an evaluation artifact
-    # through an accidental repr.
+    # Empty is legitimate: OmniRoute runs locally and needs no credentials by default. A key
+    # is sent only when one is set. SecretStr regardless, so a key that does exist cannot
+    # reach a log line, a traceback or an evaluation artifact through an accidental repr.
     llm_api_key: SecretStr = SecretStr("")
 
     # Zero for what determinism is available. Sampling is not guaranteed reproducible even at

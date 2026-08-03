@@ -35,10 +35,23 @@ plan; the plan is *Next 3 actions* at the end.
 
 ## Phase 8 (part three) — the model adapter, 2026-08-02
 
-Branch `feature/llm-proposer`. Prince decided on a gateway offering free models; taken to mean
-**OpenRouter**, flagged to him as an assumption since no product called "omniroute" is known.
-It matters little: the adapter speaks the OpenAI-compatible chat completions API against a
-configurable base URL, so a different gateway is a setting rather than a rewrite.
+Branch `feature/llm-proposer`. Prince chose **OmniRoute**, and I was wrong to read that as
+OpenRouter — it is a real product, and the assumption was flagged rather than acted on
+silently, which is the only reason it cost nothing. Looked up and corrected the same day.
+
+OmniRoute is a self-hosted, MIT-licensed gateway fronting many providers behind one
+OpenAI-compatible endpoint, on `http://localhost:20128/v1`, needing **no credentials by
+default**. The adapter already spoke that API, so the correction was a default base URL and
+two behaviour fixes:
+
+- **An empty API key is now legitimate.** The first version refused to start without one,
+  which was right for a hosted service and would have blocked Prince immediately.
+- **The model that answers is recorded, not the one requested.** OmniRoute's `auto` aliases
+  route across providers per call, so one sweep can be answered by several models. Recording
+  the alias would have left the thesis unable to name what produced its result. Provenance now
+  takes the model from the response, falling back to the requested name only when absent — so
+  a sweep's proposals may legitimately carry different model names, and the write-up should
+  report the distribution rather than one name.
 
 `httpx` was already a dependency for the API test client, so this added none.
 

@@ -78,6 +78,11 @@ class ModelAnswer:
     relation: Relation
     confidence: Probability
     raw: str
+    # The model the gateway reports as having answered, which is not always the one asked
+    # for. OmniRoute's `auto` aliases route across providers per call, so a sweep requesting
+    # `auto/cheap` can be answered by several different models. Recording the alias would
+    # leave the thesis unable to name what produced its result.
+    served_model: str = ""
 
 
 class LanguageModelProposer:
@@ -124,7 +129,8 @@ class LanguageModelProposer:
                 relation=answer.relation,
                 confidence=answer.confidence,
                 provenance=ProposalProvenance(
-                    model=self._model,
+                    # What answered, not what was asked for. See ModelAnswer.served_model.
+                    model=answer.served_model or self._model,
                     prompt_version=PROMPT_VERSION,
                     temperature=self._temperature,
                     seed=None,
@@ -153,8 +159,8 @@ class LanguageModelProposer:
             ],
         }
 
-        text = self._post(body)
-        answer = parse_answer(text)
+        text, served_model = self._post(body)
+        answer = parse_answer(text, served_model)
         if answer is None:
             self.unparseable += 1
             logger.warning(
@@ -169,7 +175,7 @@ class LanguageModelProposer:
     def _name(self, concept: KnowledgeComponentId) -> str:
         return self._names.get(str(concept), str(concept).replace("_", " "))
 
-    def _post(self, body: dict[str, object]) -> str:
+    def _post(self, body: dict[str, object]) -> tuple[str, str]:
         last: str = ""
         for attempt in range(1, self._max_attempts + 1):
             try:
@@ -201,7 +207,7 @@ class LanguageModelProposer:
                     f"{response.text[:300]}"
                 )
 
-            return _content_of(response.json())
+            return _read_completion(response.json())
 
         raise LanguageModelError(f"no answer after {self._max_attempts} attempt(s): {last}")
 
@@ -211,24 +217,32 @@ def _sleep_with_jitter(attempt: int) -> None:
     time.sleep(min(2.0**attempt, 30.0) * (0.5 + random.random() / 2))
 
 
-def _content_of(payload: object) -> str:
-    """The assistant's text, or empty if the response is not shaped as expected."""
+def _read_completion(payload: object) -> tuple[str, str]:
+    """The assistant's text and the model that produced it.
+
+    Both empty if the response is not shaped as expected, which the caller treats as an
+    unreadable answer rather than a crash.
+    """
     if not isinstance(payload, dict):
-        return ""
+        return "", ""
+
+    served = payload.get("model")
+    served_model = served if isinstance(served, str) else ""
+
     choices = payload.get("choices")
     if not isinstance(choices, list) or not choices:
-        return ""
+        return "", served_model
     first = choices[0]
     if not isinstance(first, dict):
-        return ""
+        return "", served_model
     message = first.get("message")
     if not isinstance(message, dict):
-        return ""
+        return "", served_model
     content = message.get("content")
-    return content if isinstance(content, str) else ""
+    return (content if isinstance(content, str) else ""), served_model
 
 
-def parse_answer(text: str) -> ModelAnswer | None:
+def parse_answer(text: str, served_model: str = "") -> ModelAnswer | None:
     """Read the JSON object out of a reply, tolerating the fencing models add.
 
     Deliberately forgiving about wrapping and strict about content. A model that returns the
@@ -264,6 +278,7 @@ def parse_answer(text: str) -> ModelAnswer | None:
         relation=relation,
         confidence=Probability(float(raw_confidence)),
         raw=text.strip(),
+        served_model=served_model,
     )
 
 
@@ -281,23 +296,24 @@ def build_client(
     timeout_seconds: float,
     transport: httpx.BaseTransport | None = None,
 ) -> httpx.Client:
-    """The gateway client. The key goes in a header and nowhere else.
+    """The gateway client. A key, if there is one, goes in a header and nowhere else.
+
+    An empty key is allowed rather than refused. OmniRoute runs locally and needs no
+    credentials by default, so demanding one would block the configuration this project
+    actually uses. The header is simply omitted when there is nothing to send, which is also
+    what a hosted gateway will reject clearly if a key was needed after all.
 
     `transport` exists so a test can exercise this function itself - the base URL handling
     especially, since a gateway whose endpoint carries a path prefix would 404 every call if
     that prefix were dropped. It is None in every other caller.
     """
-    if not api_key:
-        raise LanguageModelError(
-            "no API key. Set KDA_LLM_API_KEY; it is read from the environment and never "
-            "written to a file, a log or an artifact."
-        )
+    headers = {"Content-Type": "application/json"}
+    if api_key:
+        headers["Authorization"] = f"Bearer {api_key}"
+
     return httpx.Client(
         base_url=base_url.rstrip("/"),
         timeout=timeout_seconds,
         transport=transport,
-        headers={
-            "Authorization": f"Bearer {api_key}",
-            "Content-Type": "application/json",
-        },
+        headers=headers,
     )

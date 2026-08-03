@@ -26,12 +26,13 @@ def kc(name: str) -> KnowledgeComponentId:
     return KnowledgeComponentId(name)
 
 
-def reply(content: str, status: int = 200) -> httpx.Response:
+def reply(content: str, status: int = 200, served_model: str | None = None) -> httpx.Response:
     if status != 200:
         return httpx.Response(status, text=content)
-    return httpx.Response(
-        200, json={"choices": [{"message": {"role": "assistant", "content": content}}]}
-    )
+    body: dict[str, object] = {"choices": [{"message": {"role": "assistant", "content": content}}]}
+    if served_model is not None:
+        body["model"] = served_model
+    return httpx.Response(200, json=body)
 
 
 def proposer_for(
@@ -151,6 +152,30 @@ class TestProposing:
         assert len(proposals) == 1
         assert proposals[0].pair == (kc("b"), kc("a"))
 
+    def test_the_model_that_answered_is_recorded_not_the_alias_that_was_asked(self) -> None:
+        """OmniRoute's `auto` aliases route per call across providers.
+
+        Recording the alias would leave the thesis unable to name what produced its result,
+        and two pairs in one sweep can genuinely be answered by different models.
+        """
+        proposer, _ = proposer_for(
+            [
+                reply('{"relation":"prerequisite","confidence":0.7}', served_model="vendor/small"),
+                reply('{"relation":"unrelated","confidence":0.6}', served_model="vendor/large"),
+            ]
+        )
+
+        proposals = list(proposer.propose([(kc("a"), kc("b")), (kc("b"), kc("a"))]))
+
+        assert [p.provenance.model for p in proposals] == ["vendor/small", "vendor/large"]
+
+    def test_the_requested_model_stands_in_when_the_gateway_does_not_say(self) -> None:
+        proposer, _ = proposer_for([reply('{"relation":"prerequisite","confidence":0.7}')])
+
+        proposal = next(iter(proposer.propose([(kc("a"), kc("b"))])))
+
+        assert proposal.provenance.model == "some/model:free"
+
     def test_each_ordered_pair_is_asked_separately(self) -> None:
         """Both directions, which is what makes a contradiction detectable."""
         proposer, seen = proposer_for([])
@@ -214,9 +239,15 @@ class TestFailures:
         with pytest.raises(LanguageModelError, match="no model was named"):
             LanguageModelProposer(client=client, model="", sub_domain="s")
 
-    def test_a_run_without_a_key_is_refused(self) -> None:
-        with pytest.raises(LanguageModelError, match="KDA_LLM_API_KEY"):
-            build_client(base_url="https://gateway.test", api_key="", timeout_seconds=5.0)
+    def test_no_key_is_allowed_because_omniroute_needs_none(self) -> None:
+        """OmniRoute runs locally with no credentials by default.
+
+        Refusing an empty key would block the configuration this project actually uses.
+        """
+        client = build_client(base_url="http://localhost:20128/v1", api_key="", timeout_seconds=5.0)
+
+        assert "Authorization" not in client.headers
+        client.close()
 
     def test_the_key_travels_in_a_header_and_not_in_the_body(self) -> None:
         client = build_client(

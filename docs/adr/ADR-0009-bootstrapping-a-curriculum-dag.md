@@ -108,12 +108,30 @@ and it is reported as 0.0 rather than as perfect agreement.
 Decision 1 deferred the live adapter. It is now built, and one thing about it is worth
 recording because it shapes what the thesis can claim.
 
-Prince chose to go through a gateway offering free models. The adapter therefore speaks the
-OpenAI-compatible chat completions API against a configurable base URL — OpenRouter by
-default — so the provider is a setting rather than a code path, and switching gateways or
-models costs nothing. The model id is deliberately **not** defaulted: a result has to name what
-produced it, and a default would let a sweep happen without anyone choosing or recording which
-model answered.
+Prince chose **OmniRoute**: a self-hosted, MIT-licensed gateway that fronts many providers
+behind one OpenAI-compatible endpoint, runs locally on port 20128, and needs no credentials by
+default. The adapter therefore speaks that API against a configurable base URL, so the provider
+is a setting rather than a code path. The model id is deliberately **not** defaulted: a result
+has to name what produced it, and a default would let a sweep happen without anyone choosing or
+recording which model answered.
+
+Two consequences of this gateway in particular are worth stating.
+
+**An empty API key is legitimate.** The adapter's first version refused to start without one,
+which was correct for a hosted service and would have blocked the configuration actually in
+use. The header is now sent only when there is a key.
+
+**The model that answers is recorded, not the one requested.** OmniRoute's `auto` aliases route
+across providers per call, so a single sweep requesting `auto/cheap` can be answered by several
+different models. Each proposal therefore records the model the gateway reports in its response,
+falling back to the requested name only when the response does not say. Without this the thesis
+could not name what produced its result, which is the one thing a claim of this shape must do.
+It also means a sweep's proposals may legitimately carry different model names, and any write-up
+should report the distribution rather than a single name.
+
+Running locally has a second, smaller benefit: the concept names — curriculum content, not
+personal data — leave the machine only to whichever upstream provider OmniRoute forwards to, and
+nothing else about the project does.
 
 Free-tier models bear on the claim and should be stated as a limitation rather than discovered
 by a panel. They are rate-limited, frequently quantised, and withdrawn without notice. The
