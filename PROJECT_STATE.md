@@ -33,6 +33,40 @@ rather than here, where it goes stale silently.
 The sections below record each phase as it landed, newest first. They are a log rather than a
 plan; the plan is *Next 3 actions* at the end.
 
+## Phase 8 (part three) — the model adapter, 2026-08-02
+
+Branch `feature/llm-proposer`. Prince decided on a gateway offering free models; taken to mean
+**OpenRouter**, flagged to him as an assumption since no product called "omniroute" is known.
+It matters little: the adapter speaks the OpenAI-compatible chat completions API against a
+configurable base URL, so a different gateway is a setting rather than a rewrite.
+
+`httpx` was already a dependency for the API test client, so this added none.
+
+### Decisions taken
+
+- **No default model.** A result has to name what produced it, and a default would let a sweep
+  run without anyone choosing or recording which model answered. `KDA_LLM_MODEL` is required.
+- **The key is a `SecretStr`**, travels in a header, and is asserted absent from `repr`. A key
+  that reaches a log or an artifact has to be rotated.
+- **An unreadable answer produces nothing.** Fences and surrounding prose are tolerated; a
+  relation outside the schema or a confidence outside [0, 1] is not. The pair stays unanswered,
+  coverage reports it, a later run retries it. Nothing is guessed.
+- **Rate limits and 5xx are retried with backoff and jitter; 401 is not** — it will not fix
+  itself and retrying wastes the allowance.
+- **Answers are appended and flushed one at a time**, and a re-run asks only what is missing.
+  650 pairs against a free tier will not complete in one go.
+- Free-tier models are rate-limited, often quantised and withdrawn without notice. ADR-0009's
+  revision records this as a limitation the thesis should state rather than have a panel find:
+  the claim should name the specific model and note it was free-tier.
+
+### Not verified
+
+**No sweep has been run.** There is no API key, so nothing has been asked of any model and no
+proposals exist for `linear_equations`. What is verified: 24 adapter tests through a mock
+transport covering parsing, provenance, retries and refusals; the dry run reporting 650 pairs
+outstanding; resumability skipping the 10 already answered in the fractions example; and the
+CLI exiting 2 without a key rather than half-running.
+
 ## Phase 8 (part two) — persistence and the lecturer's review screen, 2026-08-02
 
 Branch `feature/curriculum-review`, off `feature/cbc-dag-bootstrap` so the concept list comes

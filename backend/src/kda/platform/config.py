@@ -1,6 +1,6 @@
 from functools import lru_cache
 
-from pydantic import Field, PostgresDsn
+from pydantic import Field, PostgresDsn, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -28,6 +28,29 @@ class Settings(BaseSettings):
     # BKT literature treats as interpretable, not a value tuned to any result here. See
     # ADR-0008 and the constant in features/backward_tracing/tracer.py.
     weak_discriminability: float = Field(default=0.6, ge=0.0, le=1.0)
+
+    # Phase 8 asks a language model about prerequisite pairs. The gateway is spoken to over
+    # the OpenAI-compatible chat completions API, so the provider is configuration rather than
+    # code: OpenRouter by default, any compatible endpoint by changing the base URL.
+    llm_base_url: str = "https://openrouter.ai/api/v1"
+
+    # No default model on purpose. A result has to name the model that produced it, and a
+    # default here would let a run happen without anyone choosing - or recording - which.
+    llm_model: str = ""
+
+    # SecretStr so the key cannot reach a log line, a traceback, or an evaluation artifact
+    # through an accidental repr.
+    llm_api_key: SecretStr = SecretStr("")
+
+    # Zero for what determinism is available. Sampling is not guaranteed reproducible even at
+    # zero, which is exactly why the recorded answers rather than the model are what results
+    # are rebuilt from. See ADR-0009.
+    llm_temperature: float = Field(default=0.0, ge=0.0, le=2.0)
+
+    llm_timeout_seconds: float = Field(default=60.0, gt=0.0)
+
+    # Free tiers rate-limit hard, and a sweep of a sub-domain is hundreds of calls.
+    llm_max_attempts: int = Field(default=5, ge=1)
 
 
 @lru_cache(maxsize=1)

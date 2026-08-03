@@ -103,6 +103,32 @@ and it is reported as 0.0 rather than as perfect agreement.
   result as a DAG like any other graph here, so that surfaces as `CyclicPrerequisiteError`
   rather than as a graph the tracer cannot walk.
 
+## Revision, 2026-08-02: the adapter, and the gateway behind it
+
+Decision 1 deferred the live adapter. It is now built, and one thing about it is worth
+recording because it shapes what the thesis can claim.
+
+Prince chose to go through a gateway offering free models. The adapter therefore speaks the
+OpenAI-compatible chat completions API against a configurable base URL — OpenRouter by
+default — so the provider is a setting rather than a code path, and switching gateways or
+models costs nothing. The model id is deliberately **not** defaulted: a result has to name what
+produced it, and a default would let a sweep happen without anyone choosing or recording which
+model answered.
+
+Free-tier models bear on the claim and should be stated as a limitation rather than discovered
+by a panel. They are rate-limited, frequently quantised, and withdrawn without notice. The
+first two affect how long a sweep takes and possibly how good the proposals are; the third is
+the one that matters for reproducibility, and it is exactly why decision 1's recorded file is
+authoritative. A thesis sentence claiming "an LLM can bootstrap a prerequisite graph" should
+name the specific model and note that it was a free-tier offering, because the result may not
+generalise to a stronger one — or may understate what a stronger one could do.
+
+An answer the parser cannot read produces no proposal at all. Models wrap JSON in fences and
+add prose, and that is tolerated; a relation outside the schema or a confidence outside [0, 1]
+is not. The pair simply stays unanswered, `coverage` reports it, and a later run retries it.
+Inventing a reading would put a fabricated answer into the evidence, which is the one thing
+this phase cannot afford.
+
 ## Not decided here
 
 The persistence, HTTP surface and review screen are not built. The screen is the artefact a
