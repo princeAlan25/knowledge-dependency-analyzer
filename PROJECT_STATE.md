@@ -33,6 +33,47 @@ rather than here, where it goes stale silently.
 The sections below record each phase as it landed, newest first. They are a log rather than a
 plan; the plan is *Next 3 actions* at the end.
 
+## Phase 8 — the first real candidate DAG, 2026-08-03
+
+The sweep ran. **650 ordered pairs asked, 649 answered** (coverage 0.998), one unreadable and
+left unanswered rather than guessed. Through OmniRoute on the Windows host at `auto/cheap`,
+temperature 0, prompt `pairwise-v1`. Record:
+`docs/curriculum/linear-equations-proposals.jsonl`.
+
+| | |
+|---|---|
+| Asserted prerequisite | 173 |
+| Declined unrelated | 476 |
+| Edges after refinement | 170 over 26 concepts, max depth 12 |
+| Contradictions | 2 |
+| Cycles broken | 1 |
+| Attributed to `command-a-reasoning-08-2025` | 648 of 649 |
+
+**Only 3 removals from 173 assertions.** The model judged each pair in isolation with no view
+of the graph, and produced something almost acyclic unaided. That is the most interesting
+number the phase has produced and it is a measurement, not an impression.
+
+The provenance worry was smaller than feared: 1 of 649 responses did not report a model, so
+that one records the alias `auto/cheap`. The thesis should say 648 of 649 are attributable
+rather than claiming all of them are.
+
+### Two errors already visible, before any expert has looked
+
+Flagged here because they are the argument for the review step rather than against the method.
+
+- `checking_a_solution_by_substitution` is proposed as prerequisite to **14** concepts,
+  including `linear_function`, `x_intercept` and `y_intercept`. A general skill treated as
+  preceding everything, which is backwards.
+- One contradiction is `steepness_of_a_linear_function` before `linear_function`, asserted at
+  confidence **1.0**. Maximally confident and, on the face of it, wrong.
+
+### Still outstanding for the phase gate
+
+The candidate is imported and reviewable at `#/review`. What the gate needs is a lecturer's
+verdicts and an agreement statistic, and **no expert has reviewed anything**. 170 relations is
+a real afternoon; asking for a subset and letting coverage report it honestly is better than
+pressing for all of them.
+
 ## Phase 8 (part three) — the model adapter, 2026-08-02
 
 Branch `feature/llm-proposer`. Prince chose **OmniRoute**, and I was wrong to read that as
@@ -72,13 +113,18 @@ two behaviour fixes:
   revision records this as a limitation the thesis should state rather than have a panel find:
   the claim should name the specific model and note it was free-tier.
 
-### Not verified
+### Found on first contact with the real gateway
 
-**No sweep has been run.** There is no API key, so nothing has been asked of any model and no
-proposals exist for `linear_equations`. What is verified: 24 adapter tests through a mock
-transport covering parsing, provenance, retries and refusals; the dry run reporting 650 pairs
-outstanding; resumability skipping the 10 already answered in the fractions example; and the
-CLI exiting 2 without a key rather than half-running.
+The sweep crashed on its first pair: `response.json()` raised, because **OmniRoute streams by
+default** and the body is a Server-Sent Events feed rather than one JSON object. The request
+now sets `stream: false`, and a body that still cannot be parsed is treated as an unreadable
+answer instead of an exception — which had been the stated intent for a malformed *answer* but
+was never implemented for a malformed *body*, so one bad response would have killed a sweep of
+hundreds. Timeout default raised to 120s; the free providers are slow.
+
+Also learned: WSL cannot reach the gateway on `127.0.0.1`. It listens on `0.0.0.0:20128` on
+the Windows host, so WSL needs the host address from `ip route show default`, which changes
+between WSL restarts.
 
 ## Phase 8 (part two) — persistence and the lecturer's review screen, 2026-08-02
 

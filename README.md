@@ -698,10 +698,42 @@ edge by edge — and scores what they said.
 experts then validate, and that the validation data is the evidence for it. This is the
 project's original contribution.
 
-**No result exists yet, and none is implied.** Two inputs are not this repository's to invent:
-the concept list belongs to a syllabus, and the proposals belong to a model. The examples in
-`docs/examples/` are synthetic and say so in their own contents — the concept list carries
-`# source: SYNTHETIC EXAMPLE` and every proposal records `"model": "synthetic-example"` — so a
+**A candidate DAG has been generated. It has not yet been reviewed by an expert**, so the
+claim it exists to test is not yet supported by anything: the validation data is the evidence,
+and there is none.
+
+**Measured**, over the 26-concept linear equations sub-domain (S.1 Unit 3 and S.2 Unit 3 of the
+REB syllabus), asked through OmniRoute at temperature 0 with prompt `pairwise-v1`:
+
+| | |
+|---|---|
+| Ordered pairs asked | 650 |
+| Answers recorded | 649 (coverage 0.998) |
+| Unreadable, left unanswered | 1 |
+| Asserted as prerequisite | 173 |
+| Declined as unrelated | 476 |
+| Edges after refinement | **170** |
+| Contradictions resolved | **2** |
+| Cycles broken | **1** |
+| Answered by `command-a-reasoning-08-2025` | 648 of 649 |
+
+The record is `docs/curriculum/linear-equations-proposals.jsonl`, one answer per line with the
+model, prompt version, temperature and raw response that produced it.
+
+**The self-consistency figure is the interesting one.** The model judged each of 650 ordered
+pairs in isolation, with no view of the graph it was contributing to, and only 3 of its 173
+assertions had to be removed to make the result acyclic. Independent pairwise judgement
+produced a nearly-coherent structure without any global view.
+
+**Two errors are already visible, and are the reason the review step exists.**
+`checking a solution by substitution` is proposed as a prerequisite for 14 concepts including
+`linear function`, `x intercept` and `y intercept` — a general skill treated as preceding
+everything, which is backwards. And one of the two contradictions is
+`steepness of a linear function` before `linear function` itself, asserted at confidence
+**1.0**: maximally confident and, on the face of it, wrong.
+
+The synthetic files in `docs/examples/` remain, and remain synthetic: the concept list carries
+`# source: SYNTHETIC EXAMPLE` and every proposal records `"model": "synthetic-example"`, so a
 reader who meets one downstream still learns immediately it is not evidence.
 
 **Run the pipeline:**
