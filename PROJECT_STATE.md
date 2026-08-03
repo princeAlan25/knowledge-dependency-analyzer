@@ -33,6 +33,58 @@ rather than here, where it goes stale silently.
 The sections below record each phase as it landed, newest first. They are a log rather than a
 plan; the plan is *Next 3 actions* at the end.
 
+## Phase 8 (part one) — curriculum bootstrapping pipeline, 2026-08-02
+
+Branch `feature/cbc-dag-bootstrap`. The `curriculum_authoring` slice: concept lists, pairwise
+proposals with provenance, refinement, the review workflow, both agreement statistics, and a
+CLI that runs the lot. 32 tests. **No result exists and none is implied.**
+
+### Decisions taken
+
+- **The LLM adapter is deferred, by Prince's decision on 2026-08-02.** Everything else is built
+  first and a model plugs in at the `EdgeProposer` protocol when the rest is ready.
+- **Results are built from a recorded file, not from live calls** — and would be even with the
+  adapter present. Model answers are not reproducible and models are withdrawn, so a candidate
+  DAG rebuildable only by asking again fails charter section 3. The adapter writes into the
+  record; everything downstream reads it.
+- **Both directions of every pair are asked**, and pairs the model declines are kept. Dropping
+  them would shrink the denominator and flatter the acceptance rate.
+- **Equal-confidence contradictions lose both directions.** Inventing a winner would put an
+  edge in front of a lecturer that no answer supports.
+- **Cycles break at the weakest edge**, deterministically, every removal logged with its reason.
+- **Reviewers may reverse as well as accept or reject**, and `direction_error_rate` is reported
+  apart from acceptance: a model that finds the right pair and flips it fails differently from
+  one that invents a pair.
+- **Model-expert and inter-rater agreement are never conflated.** Cohen's kappa for the second,
+  raw agreement always beside it, and unanimity on one label reported as kappa 0.0 rather than
+  1.0.
+- ADR-0009 records all of the above.
+
+### Verified end to end
+
+Against the synthetic example, the pipeline resolves one contradiction, breaks one cycle at its
+weakest edge, and reports `dr_uwase` accepting 0.667 and `mr_habimana` 0.833, with inter-rater
+raw agreement 0.833 and kappa 0.600 — kappa below raw, which is the correction doing its job.
+Those numbers describe `docs/examples/`, which is hand-written and marked synthetic in its own
+contents. **They are not a result and must never be quoted as one.**
+
+### Blocked on Prince, not on code
+
+- **The concept list** for one S1–S3 mathematics sub-domain, from the REB syllabus, with a
+  citation. A text file, one concept per line, with a `# source:` line.
+- **A lecturer's time** to review the candidate edges. Two lecturers if inter-rater agreement
+  is to be reported at all.
+- **LLM credentials**, when the adapter is wanted.
+
+### Not covered
+
+- No persistence, no HTTP surface, no review screen. The screen is what a lecturer actually
+  uses, and it needs the candidate and its verdicts stored rather than passed as files. Next
+  branch.
+- No live model adapter, by decision.
+- `docs/examples/` is synthetic. It exists so the pipeline is demonstrable and testable before
+  real inputs arrive, and is marked as such in the files themselves as well as in its README.
+
 ## Phase 7 (part one) — teacher dashboard, 2026-08-02
 
 Branch `feature/dag-dashboard`. Vite + React 18 + TypeScript strict, in the charter's

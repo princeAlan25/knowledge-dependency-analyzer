@@ -1,0 +1,12 @@
+{"dependent": "comparing_fractions", "note": "", "prerequisite": "equivalent_fractions", "reviewed_at": "2026-08-02T00:00:00+00:00", "reviewer": "dr_uwase", "verdict": "accept"}
+{"dependent": "simplifying_fractions", "note": "", "prerequisite": "equivalent_fractions", "reviewed_at": "2026-08-02T00:00:00+00:00", "reviewer": "dr_uwase", "verdict": "accept"}
+{"dependent": "adding_fractions_with_unlike_denominators", "note": "", "prerequisite": "lowest_common_multiple", "reviewed_at": "2026-08-02T00:00:00+00:00", "reviewer": "dr_uwase", "verdict": "accept"}
+{"dependent": "adding_fractions_with_unlike_denominators", "note": "", "prerequisite": "adding_fractions_with_like_denominators", "reviewed_at": "2026-08-02T00:00:00+00:00", "reviewer": "dr_uwase", "verdict": "accept"}
+{"dependent": "adding_fractions_with_like_denominators", "note": "comparing does not precede adding", "prerequisite": "comparing_fractions", "reviewed_at": "2026-08-02T00:00:00+00:00", "reviewer": "dr_uwase", "verdict": "reject"}
+{"dependent": "multiplying_fractions", "note": "", "prerequisite": "simplifying_fractions", "reviewed_at": "2026-08-02T00:00:00+00:00", "reviewer": "dr_uwase", "verdict": "reverse"}
+{"dependent": "comparing_fractions", "note": "", "prerequisite": "equivalent_fractions", "reviewed_at": "2026-08-02T00:00:00+00:00", "reviewer": "mr_habimana", "verdict": "accept"}
+{"dependent": "simplifying_fractions", "note": "", "prerequisite": "equivalent_fractions", "reviewed_at": "2026-08-02T00:00:00+00:00", "reviewer": "mr_habimana", "verdict": "accept"}
+{"dependent": "adding_fractions_with_unlike_denominators", "note": "", "prerequisite": "lowest_common_multiple", "reviewed_at": "2026-08-02T00:00:00+00:00", "reviewer": "mr_habimana", "verdict": "accept"}
+{"dependent": "adding_fractions_with_unlike_denominators", "note": "", "prerequisite": "adding_fractions_with_like_denominators", "reviewed_at": "2026-08-02T00:00:00+00:00", "reviewer": "mr_habimana", "verdict": "accept"}
+{"dependent": "adding_fractions_with_like_denominators", "note": "", "prerequisite": "comparing_fractions", "reviewed_at": "2026-08-02T00:00:00+00:00", "reviewer": "mr_habimana", "verdict": "accept"}
+{"dependent": "multiplying_fractions", "note": "", "prerequisite": "simplifying_fractions", "reviewed_at": "2026-08-02T00:00:00+00:00", "reviewer": "mr_habimana", "verdict": "reverse"}

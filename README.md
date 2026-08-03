@@ -685,9 +685,76 @@ only `mastery-state`; `knowledge-component` and `student` are not there because 
 empty wrappers over a string, and the charter says to create a directory when there is
 something to put in it.
 
+### Curriculum bootstrapping (pipeline built, no result yet)
+
+**What it does.** Turns a list of concepts for one curriculum sub-domain, plus a model's
+pairwise answers about them, into a candidate prerequisite DAG that a lecturer then reviews
+edge by edge — and scores what they said.
+
+**The claim under test.** That a language model can bootstrap a prerequisite graph which human
+experts then validate, and that the validation data is the evidence for it. This is the
+project's original contribution.
+
+**No result exists yet, and none is implied.** Two inputs are not this repository's to invent:
+the concept list belongs to a syllabus, and the proposals belong to a model. The examples in
+`docs/examples/` are synthetic and say so in their own contents — the concept list carries
+`# source: SYNTHETIC EXAMPLE` and every proposal records `"model": "synthetic-example"` — so a
+reader who meets one downstream still learns immediately it is not evidence.
+
+**Run the pipeline:**
+
+```bash
+uv run --project backend python -m kda.features.curriculum_authoring.cli \
+    --concepts docs/examples/example-concepts.txt \
+    --proposals docs/examples/example-proposals.jsonl \
+    --sub-domain fractions \
+    --reviews docs/examples/example-reviews.jsonl
+```
+
+**Pairwise means both directions.** Prerequisite is asymmetric, so (a, b) and (b, a) are
+different questions and both are asked — which is what makes a contradiction detectable rather
+than assumed away. Pairs the model calls unrelated are kept rather than dropped: a pair that
+was asked and declined is evidence, and discarding it would shrink the denominator and flatter
+the acceptance rate. The cost is n(n−1) calls, 870 for thirty concepts, which is why the
+charter scopes this to one narrow sub-domain and why `coverage` reports what fraction was
+actually asked.
+
+**Three inconsistencies, three resolutions.** Both directions asserted at different confidence:
+the weaker loses. Both at equal confidence: **both go**, because the model has said each
+precedes the other with equal conviction, which establishes nothing, and inventing a winner
+would put an edge in front of a lecturer that no answer supports. A cycle: the weakest edge on
+it is removed, repeatedly, until acyclic. Every removal is logged with its reason — the
+lecturer is judging what the model proposed, and a stage that quietly tidied the proposals
+first would have them reviewing this pipeline instead of the model.
+
+**A reviewer may reverse, not only accept or reject.** A model that finds a real relation and
+points it the wrong way is failing differently from one that invents a relation, so
+`direction_error_rate` is reported apart from the acceptance rate. Unreviewed edges are
+reported as unreviewed rather than defaulted, which would put the reviewer's name on a
+judgement they did not make.
+
+**Two statistics, never conflated.** *Model-expert agreement* is how often the expert accepted
+what the model proposed — with one lecturer, the whole quantitative result. *Inter-rater
+agreement* is how often two experts agreed with each other; it says nothing about the model and
+is the check on whether the task is well enough defined for the first number to mean anything.
+Cohen's kappa is used for the second, over only the edges both judged, with raw agreement
+reported beside it. The failure to watch for is high raw agreement with low kappa: the reviewer
+accepted nearly everything, and the review confirmed little.
+
+**Why the model is not called yet.** The proposer is a protocol; a live adapter plugs in later.
+Even with it in place, results are built from a recorded file rather than from live calls: the
+same prompt on the same model can differ between calls, and models are revised and withdrawn,
+so a candidate DAG rebuildable only by asking again would not be reproducible from a clean
+checkout. The adapter's job is to write each answer into that record with its model id, prompt
+version, temperature, seed and raw response.
+
+**Not built.** Persistence, the HTTP surface and the lecturer's review screen. The screen is
+what a lecturer actually uses and needs the candidate and its verdicts stored rather than
+passed as files. See ADR-0009.
+
 ### Not yet built
 
-The student practice flow (Phase 7) and the Rwandan CBC curriculum bootstrapping (Phase 8).
+The student practice flow (Phase 7), and the review screen and persistence for Phase 8.
 
 ## Evaluation
 

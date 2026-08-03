@@ -1,0 +1,17 @@
+# source: SYNTHETIC EXAMPLE - not curriculum content, not from any syllabus, not a result
+#
+# This file exists so the bootstrapping pipeline can be run and demonstrated before a real
+# concept list is available. The concepts below are ordinary arithmetic terms chosen to
+# exercise the code, NOT an extract from the Rwandan CBC syllabus or any other.
+#
+# The real list must come from the syllabus itself and carry a citation on its own source
+# line. Nothing in this repository invents curriculum content, and no number produced from
+# this file may be reported.
+
+comparing fractions
+equivalent fractions
+adding fractions with like denominators
+adding fractions with unlike denominators
+lowest common multiple
+multiplying fractions
+simplifying fractions
