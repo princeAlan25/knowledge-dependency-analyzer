@@ -1,0 +1,61 @@
+# source: Rwanda Education Board, Mathematics Syllabus for Ordinary Level S1-S3, Kigali 2015. Topic Area ALGEBRA: S.1 Unit 3 "Linear functions, equations, and inequalities" (36 periods, PDF page 28) and S.2 Unit 3 "Simultaneous linear equations and inequalities" (30 periods, PDF page 41). Retrieved 2026-08-02 from cur.ac.rw; PDF sha256 9d3d975b37a76b63a0868c461acbc75541f8605611ad74d47118bdd7ab3ec6e7. (c) 2015 Rwanda Education Board, quoted with credit as the document requires.
+#
+# status: read from the two source pages named above and corrected against them.
+#
+# Taken from the "Content" column of each unit, which is where the syllabus states what is to
+# be taught; the "Learning objectives" and "Learning activities" columns were read alongside
+# to recover concepts the Content column names only in passing, and are noted per line below.
+# Extracting the whole document at once interleaves the three columns, so each page was
+# extracted separately and read on its own.
+#
+# Two judgements worth stating, because both change what the study measures:
+#
+#   1. The four methods for solving simultaneous equations are kept as separate concepts.
+#      The syllabus names them separately - "Substitution, comparison, elimination, and
+#      Cramer's rule" - and they do not share prerequisites: Cramer's rule needs determinants,
+#      elimination does not. Collapsing them into one concept would erase exactly the
+#      prerequisite structure this study exists to find.
+#   2. Intercepts are split into x- and y-intercept. The Content column writes "intercepts",
+#      but the objectives column distinguishes them: c is the y-intercept, and the solution of
+#      mx + c = 0 is the x-intercept.
+#
+# One thing could not be recovered. S.2 Unit 3's Content column lists "Inequalities of the
+# types:" followed by six formulae, all of which are image objects in the PDF and extract as
+# nothing. They are presumably the strict and non-strict forms. No concept has been invented
+# for them; if a lecturer judges the distinction teachable as its own concept, add it.
+#
+# Equations elsewhere are images too, but were recoverable from surrounding prose: the
+# objectives column says a linear function "is written in the form [image], where c is the
+# y-intercept, m is a measure of steepness, and the solution of the equation [image] is the
+# x-intercept", and an activity says "investigate different values of m and c in [image]".
+# That fixes the missing formulae as y = mx + c and mx + c = 0.
+
+# --- S.1 Unit 3: linear functions, equations and inequalities ---
+cartesian plane and coordinates
+linear function
+gradient intercept form of a linear function
+steepness of a linear function
+graph of a linear function
+y intercept
+x intercept
+linear equation with one unknown
+solving a linear equation with one unknown
+representing the solution of a linear equation graphically
+linear inequality with one unknown
+solving a linear inequality with one unknown
+representing a solution on a number line
+checking a solution by substitution
+modelling problems with linear functions equations and inequalities
+
+# --- S.2 Unit 3: simultaneous linear equations and inequalities ---
+simultaneous linear equations in two unknowns
+independent simultaneous linear equations
+dependent simultaneous linear equations
+inconsistent simultaneous linear equations
+solving simultaneous equations by substitution
+solving simultaneous equations by comparison
+solving simultaneous equations by elimination
+solving simultaneous equations by cramers rule
+compound inequality in one unknown
+solving compound inequalities in one unknown
+modelling word problems with simultaneous equations

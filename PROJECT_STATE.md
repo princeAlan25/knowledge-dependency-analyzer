@@ -68,13 +68,39 @@ raw agreement 0.833 and kappa 0.600 — kappa below raw, which is the correction
 Those numbers describe `docs/examples/`, which is hand-written and marked synthetic in its own
 contents. **They are not a result and must never be quoted as one.**
 
+### The concept list exists, 2026-08-02
+
+`docs/curriculum/linear-equations-s1-s2.txt` — **26 concepts, 650 ordered pairs**, from the
+REB *Mathematics Syllabus for Ordinary Level S1–S3*, Kigali 2015: Topic Area ALGEBRA, S.1
+Unit 3 and S.2 Unit 3. The PDF is in `backend/data/raw/`, gitignored and not committed;
+its sha256 is recorded in the concept list's own source line, as is the credit the document's
+copyright page requires.
+
+Sub-domain chosen because it spans two school years and has real prerequisite structure,
+rather than being a flat list of parallel topics.
+
+Extracting the document whole interleaves its three columns, so each page was extracted and
+read separately. A first pass done that way was **materially incomplete** and was rewritten:
+the syllabus names four distinct methods for solving simultaneous equations — substitution,
+comparison, elimination, Cramer's rule — where the first pass had one. They are kept separate
+because they do not share prerequisites (Cramer's rule needs determinants, elimination does
+not), and collapsing them would erase exactly the structure the study looks for.
+
+Every displayed equation in the PDF is an image object and extracts as nothing. `y = mx + c`
+and `mx + c = 0` were recovered from the surrounding prose and are recorded as such. One thing
+was not recoverable: S.2 Unit 3 lists "Inequalities of the types:" followed by six formulae,
+all images. No concept was invented for them, and the file says so.
+
+Prince directed this be done without waiting for a lecturer. A lecturer confirming the list is
+still worth doing and is no longer a blocker; the lecturer review the phase actually needs is
+of the *edges*, which is a separate step.
+
 ### Blocked on Prince, not on code
 
-- **The concept list** for one S1–S3 mathematics sub-domain, from the REB syllabus, with a
-  citation. A text file, one concept per line, with a `# source:` line.
 - **A lecturer's time** to review the candidate edges. Two lecturers if inter-rater agreement
   is to be reported at all.
-- **LLM credentials**, when the adapter is wanted.
+- **LLM credentials**, when the adapter is wanted. 650 pairs for this sub-domain.
+- **Consent** for the lecturer review, ahead of collecting it — Law No. 058/2021, Phase 10.
 
 ### Not covered
 
