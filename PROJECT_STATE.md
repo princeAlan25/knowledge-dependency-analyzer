@@ -33,6 +33,77 @@ rather than here, where it goes stale silently.
 The sections below record each phase as it landed, newest first. They are a log rather than a
 plan; the plan is *Next 3 actions* at the end.
 
+## Phase 8 (part two) — persistence and the lecturer's review screen, 2026-08-02
+
+Branch `feature/curriculum-review`, off `feature/cbc-dag-bootstrap` so the concept list comes
+with it. Four tables and a migration, a repository behind a Protocol, an import CLI, four HTTP
+routes, and the review screen. 260 backend tests, 54 frontend.
+
+### Decisions taken
+
+- **The curriculum tables are self-contained**, not pointed at `knowledge_component`. Those
+  rows are Junyi exercises with attempt data behind them; a concept read out of a syllabus has
+  none and may never acquire any. A foreign key would assert a correspondence nobody has
+  established and would make the review depend on ingestion having run.
+- **Removed edges are stored beside kept ones under a `kept` flag**, not discarded, so the
+  screen can show what refinement cut and why.
+- **Verdicts are keyed by sub-domain, reviewer and edge.** Two lecturers on one relation leave
+  two rows, which is what inter-rater agreement needs; one lecturer changing their mind leaves
+  one. Re-importing replaces the candidate and keeps the verdicts, because a verdict is about
+  a relation rather than about the import that carried it.
+- **`PUT` rather than `POST` for a verdict**: it is a value at a known key, and sending it
+  twice should leave one verdict.
+- **The repository is a per-request generator dependency**, unlike the cached graph and
+  parameters — reviews are written as the lecturer works, so it is not read-mostly.
+- **One relation at a time in the UI**, with the model's confidence and raw response on the
+  card. A dense grid invites clicking down a column.
+- **A hash router written in `app/`, not a routing library.** Two static routes need a lookup
+  and a `hashchange` listener; the route lives in the URL so a link lands on the review screen
+  and a reload does not return the lecturer to the dashboard.
+
+### Found by the boundary checker, again
+
+`import-linter` rejected the slice's own router test for importing `kda.api.errors`. It was
+right: mapping a domain error to a status code is the composition root's job. The slice test
+now asserts the route raises `UnknownSubDomainError`, and `api/tests` asserts that becomes a
+404 — which is where that assertion belonged. The new slice has its own contract, eight in all.
+
+### The bug the skipped tests were hiding
+
+Docker was down for most of this branch, so 26 database-backed tests skipped. Prince started
+it, ran the import, and it failed on a foreign key: `curriculum_concept` inserted before
+`curriculum_sub_domain` existed.
+
+Cause: **SQLAlchemy's unit of work orders inserts by `relationship()`, and a bare foreign key
+does not create that ordering.** These tables have no relationships by design — they are
+written once by an import and read by identifier, so relationships would add lazy loading and
+cascade behaviour nothing needs — and with parent and children in a single flush, the child
+went first. `Base.metadata.sorted_tables` is correctly ordered, which is what made this look
+fine on inspection; that ordering governs schema creation, not the flush plan.
+
+Fixed by flushing each level before the one that references it, with the reasoning stated at
+the call site.
+
+`test_a_candidate_round_trips` would have caught this on the first run. It was written, it was
+correct, and it skipped. The lesson is not to write more tests but to **stop treating a skipped
+database test as a pass** — the suite reported "260 passed, 26 skipped" and I reported the
+skips honestly, but still handed over a migration path nobody had executed.
+
+Now verified with the database up: **286 passed, 0 skipped**, migration applied, import stores
+6 edges and 2 removals, the API serves them, a verdict records and the agreement updates.
+
+### A second error, in the instructions rather than the code
+
+The README told the reader to import the real S1–S2 concept list together with the synthetic
+*fractions* proposals. Those describe different sub-domains, so nothing matched: 26 concepts
+and zero relations imported, and the review screen correctly showed nothing to review. Both
+demo commands now use the matching synthetic pair, and the README says why the mismatch
+produces an empty review rather than an error.
+
+The frontend instructions said `npm run dev`, which cannot work in this checkout: WSL inherits
+a Windows npm shim that shadows the nvm-managed Node. Both README blocks now say `./npm.sh`
+and explain the reason.
+
 ## Phase 8 (part one) — curriculum bootstrapping pipeline, 2026-08-02
 
 Branch `feature/cbc-dag-bootstrap`. The `curriculum_authoring` slice: concept lists, pairwise

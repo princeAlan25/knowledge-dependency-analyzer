@@ -1,0 +1,64 @@
+.block {
+  border-top: 1px solid var(--line);
+  padding-top: 1rem;
+}
+
+.toggle {
+  background: none;
+  border: none;
+  padding: 0;
+  font: inherit;
+  font-size: 0.87rem;
+  color: #3f5f8a;
+  cursor: pointer;
+  text-decoration: underline;
+}
+
+.list {
+  list-style: none;
+  padding: 0;
+  margin: 0.9rem 0 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
+.list li {
+  padding: 0.7rem 0.9rem;
+  border-left: 3px solid var(--line);
+  background: var(--page);
+}
+
+.claim {
+  margin: 0;
+  font-size: 0.92rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: baseline;
+}
+
+.confidence {
+  font-family: var(--mono);
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.reason {
+  margin: 0.25rem 0 0;
+  font-size: 0.85rem;
+}
+
+.detail {
+  margin: 0.2rem 0 0;
+  font-size: 0.8rem;
+  color: var(--muted);
+  font-family: var(--mono);
+}
+
+.none {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.87rem;
+  font-style: italic;
+}
