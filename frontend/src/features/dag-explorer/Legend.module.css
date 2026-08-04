@@ -1,12 +1,12 @@
 .legend {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.35rem 1.5rem;
+  gap: 0.4rem 1.5rem;
   list-style: none;
   padding: 0;
-  margin: 0.75rem 0 0;
-  font-size: 0.85rem;
-  color: var(--muted);
+  margin: 0.85rem 0 0;
+  font-size: 0.78rem;
+  color: var(--ink-secondary);
 }
 
 .legend li {
@@ -18,36 +18,38 @@
 .swatch {
   width: 18px;
   height: 12px;
-  border-radius: 2px;
+  border-radius: 3px;
   border: 1.5px solid;
   display: inline-block;
+  flex: none;
 }
 
 .mastered {
-  background: #dcece1;
-  border-color: #3d7a56;
+  background: var(--good-soft);
+  border-color: var(--good);
 }
 
 .notMastered {
-  background: #f7e2df;
-  border-color: #a8443a;
+  background: var(--critical-soft);
+  border-color: var(--critical);
 }
 
 .unassessed {
-  background: #f4f4f2;
-  border-color: #bdbdb8;
+  background: var(--surface);
+  border-color: var(--line-strong);
   border-style: dashed;
 }
 
 .gap {
   background: transparent;
-  border-color: #1c1c1a;
+  border-color: var(--ink);
   border-width: 3px;
 }
 
 .weak {
-  color: #8a6d1f;
+  color: var(--warning-ink);
   font-weight: 600;
   width: 18px;
   text-align: center;
+  flex: none;
 }

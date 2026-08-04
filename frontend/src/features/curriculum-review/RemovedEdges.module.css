@@ -9,7 +9,7 @@
   padding: 0;
   font: inherit;
   font-size: 0.87rem;
-  color: #3f5f8a;
+  color: var(--accent);
   cursor: pointer;
   text-decoration: underline;
 }
@@ -26,7 +26,7 @@
 .list li {
   padding: 0.7rem 0.9rem;
   border-left: 3px solid var(--line);
-  background: var(--page);
+  background: var(--surface-sunken);
 }
 
 .claim {
@@ -41,7 +41,7 @@
 .confidence {
   font-family: var(--mono);
   font-size: 0.8rem;
-  color: var(--muted);
+  color: var(--ink-muted);
 }
 
 .reason {
@@ -52,13 +52,13 @@
 .detail {
   margin: 0.2rem 0 0;
   font-size: 0.8rem;
-  color: var(--muted);
+  color: var(--ink-muted);
   font-family: var(--mono);
 }
 
 .none {
   margin: 0;
-  color: var(--muted);
+  color: var(--ink-muted);
   font-size: 0.87rem;
   font-style: italic;
 }

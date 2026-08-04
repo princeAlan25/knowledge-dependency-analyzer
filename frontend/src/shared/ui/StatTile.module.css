@@ -1,0 +1,44 @@
+.tile {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: 0.9rem 1.05rem 1rem;
+  min-width: 0;
+}
+
+.label {
+  margin: 0;
+  font-size: 0.78rem;
+  color: var(--ink-muted);
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.value {
+  margin: 0.35rem 0 0;
+  font-size: 1.85rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+}
+
+.note {
+  margin: 0.3rem 0 0;
+  font-size: 0.76rem;
+  color: var(--ink-muted);
+}
+
+.good {
+  color: var(--good-ink);
+}
+
+.warning {
+  color: var(--warning-ink);
+}
+
+.critical {
+  color: var(--critical-ink);
+}
