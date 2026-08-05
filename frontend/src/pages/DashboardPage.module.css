@@ -48,17 +48,15 @@
   gap: 1.1rem;
 }
 
-.split {
-  display: grid;
-  grid-template-columns: minmax(20rem, 26rem) 1fr;
+/* Stacked, not side by side. The two panels were sharing a row and neither had the width it
+   needed: the reasoning was squeezed into a column too narrow for a concept name, and the
+   chart was drawing twenty points into half a screen. Full width each, reasoning first
+   because it is the answer and the chart is the evidence for it. */
+.stack {
+  display: flex;
+  flex-direction: column;
   gap: 1.1rem;
-  align-items: start;
-}
-
-@media (max-width: 1100px) {
-  .split {
-    grid-template-columns: 1fr;
-  }
+  min-width: 0;
 }
 
 .tableWrap {

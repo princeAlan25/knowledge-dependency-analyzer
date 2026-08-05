@@ -43,6 +43,10 @@ function renderCard(overrides: Partial<React.ComponentProps<typeof EdgeCard>> = 
   return { onVerdict, onNote };
 }
 
+const YES = /Yes, that order/i;
+const REVERSE = /other way round/i;
+const NEITHER = /Neither needs the other/i;
+
 describe("EdgeCard", () => {
   it("states the claim in the words the syllabus used", () => {
     renderCard();
@@ -51,54 +55,74 @@ describe("EdgeCard", () => {
     expect(screen.getByText("graph of a linear function")).toBeInTheDocument();
   });
 
-  it("shows the confidence and the model without being asked", () => {
+  it("asks the question a teacher can answer, not the system's own vocabulary", () => {
     renderCard();
 
-    expect(screen.getByText("0.87")).toBeInTheDocument();
-    expect(screen.getByText("synthetic-example")).toBeInTheDocument();
+    expect(screen.getByText(/Does a student need to learn/i)).toBeInTheDocument();
+    expect(screen.getByText(/before they can learn/i)).toBeInTheDocument();
   });
 
-  it("keeps the raw answer one click away rather than hidden", async () => {
+  it("describes the machine's confidence in words as well as a number", () => {
+    renderCard();
+
+    // Collapsed by default, but the summary still carries the plain-language reading.
+    expect(screen.getAllByText(/fairly sure/i).length).toBeGreaterThan(0);
+  });
+
+  it("keeps the provenance available rather than hidden", async () => {
+    renderCard();
+
+    await userEvent.click(screen.getByText(/Where this suggestion came from/i));
+
+    expect(screen.getByText("synthetic-example")).toBeInTheDocument();
+    expect(screen.getByText(/87%/)).toBeInTheDocument();
+  });
+
+  it("keeps the raw answer one click further away rather than hidden", async () => {
     renderCard();
 
     expect(screen.queryByText(/intercept first/)).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: /what the model actually returned/i }));
+    await userEvent.click(screen.getByText(/Where this suggestion came from/i));
+    await userEvent.click(screen.getByRole("button", { name: /its exact words/i }));
 
     expect(screen.getByText(/intercept first/)).toBeInTheDocument();
   });
 
-  it("offers reverse as a first-class verdict, not only accept and reject", () => {
+  it("says the machine's suggestion is not a fact", () => {
     renderCard();
 
-    expect(screen.getByRole("button", { name: "Accept" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Reverse" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Reject" })).toBeInTheDocument();
+    expect(screen.getByText(/not a fact/i)).toBeInTheDocument();
+  });
+
+  it("offers reverse as a first-class answer, not only yes and no", () => {
+    renderCard();
+
+    expect(screen.getByRole("button", { name: YES })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: REVERSE })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: NEITHER })).toBeInTheDocument();
   });
 
   it("reports the verdict that was chosen", async () => {
     const { onVerdict } = renderCard();
 
-    await userEvent.click(screen.getByRole("button", { name: "Reverse" }));
+    await userEvent.click(screen.getByRole("button", { name: REVERSE }));
 
     expect(onVerdict).toHaveBeenCalledWith("reverse");
   });
 
-  it("marks an existing verdict so a reviewer can see what they already said", () => {
+  it("marks an existing answer so a reviewer can see what they already said", () => {
     renderCard({ verdict: "accept" });
 
-    expect(screen.getByRole("button", { name: "Accept" })).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    );
-    expect(screen.getByRole("button", { name: "Reject" })).toHaveAttribute(
+    expect(screen.getByRole("button", { name: YES })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: NEITHER })).toHaveAttribute(
       "aria-pressed",
       "false",
     );
   });
 
-  it("refuses verdicts while a save is in flight", () => {
+  it("refuses answers while a save is in flight", () => {
     renderCard({ busy: true });
 
-    expect(screen.getByRole("button", { name: "Accept" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: YES })).toBeDisabled();
   });
 });
