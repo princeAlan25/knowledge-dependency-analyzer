@@ -5,7 +5,7 @@ they are loaded on first use rather than per request. `reset_state` exists so a 
 rebuild them against its own database.
 """
 
-from collections.abc import Callable, Iterator, Mapping
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import replace
 from functools import lru_cache
 
@@ -20,9 +20,10 @@ from kda.features.concept_bank.journey import (
     UNCLASSIFIED,
     ComponentPlacement,
     LearnerJourney,
+    LearnerSummary,
     build_journey,
 )
-from kda.features.concept_bank.router import BankReader, JourneyReader
+from kda.features.concept_bank.router import BankReader, JourneyReader, LearnerLister
 from kda.features.curriculum_authoring.repository import (
     CurriculumRepository,
     SqlAlchemyCurriculumRepository,
@@ -90,6 +91,15 @@ def _read_journey(student_id: str) -> tuple[LearnerJourney, int]:
 
 def get_journey_reader() -> JourneyReader:
     return _read_journey
+
+
+def _known_learners() -> Sequence[LearnerSummary]:
+    with session_scope() as session:
+        return SqlAlchemyConceptBankRepository(session).known_students()
+
+
+def get_learner_lister() -> LearnerLister:
+    return _known_learners
 
 
 def get_curriculum_repository() -> Iterator[CurriculumRepository]:

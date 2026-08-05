@@ -200,6 +200,14 @@ export interface LearnerJourney {
   readonly sessions: readonly SessionSummary[];
 }
 
+export interface LearnerSummary {
+  readonly studentId: string;
+  readonly componentsAssessed: number;
+  readonly componentsMastered: number;
+  readonly sessions: number;
+  readonly lastSeen: string | null;
+}
+
 export interface StudentMastery {
   readonly studentId: string;
   /**

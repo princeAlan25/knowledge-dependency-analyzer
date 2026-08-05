@@ -1,0 +1,25 @@
+.term {
+  border-bottom: 1px dotted var(--ink-muted);
+  cursor: help;
+  white-space: nowrap;
+}
+
+.marker {
+  font-size: 0.62em;
+  vertical-align: super;
+  color: var(--ink-muted);
+  margin-left: 0.12em;
+  font-weight: 600;
+}
+
+.guidance {
+  margin: 0;
+  padding: 0.75rem 0.95rem;
+  background: var(--accent-soft);
+  border: 1px solid color-mix(in srgb, var(--accent) 22%, transparent);
+  border-radius: var(--radius-sm);
+  color: var(--ink-secondary);
+  font-size: 0.85rem;
+  line-height: 1.55;
+  max-width: 62rem;
+}

@@ -16,18 +16,32 @@ import { DagExplorer } from "@features/dag-explorer/DagExplorer";
 import { Legend } from "@features/dag-explorer/Legend";
 import { GapReport } from "@features/gap-report/GapReport";
 import { PosteriorChart } from "@features/trace-chart/PosteriorChart";
-import { ApiError, createTrace, fetchGraph, fetchStudentMastery } from "@shared/api/client";
-import type { MasteryState, PrerequisiteGraph, Trace } from "@shared/api/contracts";
+import {
+  ApiError,
+  createTrace,
+  fetchGraph,
+  fetchLearners,
+  fetchStudentMastery,
+} from "@shared/api/client";
+import type {
+  LearnerSummary,
+  MasteryState,
+  PrerequisiteGraph,
+  Trace,
+} from "@shared/api/contracts";
 import { Badge } from "@shared/ui/Badge";
 import { Card } from "@shared/ui/Card";
+import { Explain, Guidance } from "@shared/ui/Explain";
+import { SearchList } from "@shared/ui/SearchList";
 import { StatTile } from "@shared/ui/StatTile";
 
 import styles from "./DashboardPage.module.css";
 
 export function DashboardPage() {
   const [graph, setGraph] = useState<PrerequisiteGraph | null>(null);
-  const [studentId, setStudentId] = useState("131169");
-  const [componentId, setComponentId] = useState("multiplying_fractions");
+  const [learners, setLearners] = useState<readonly LearnerSummary[]>([]);
+  const [studentId, setStudentId] = useState("");
+  const [componentId, setComponentId] = useState("");
   const [trace, setTrace] = useState<Trace | null>(null);
   const [banked, setBanked] = useState<readonly MasteryState[]>([]);
   const [states, setStates] = useState<ReadonlyMap<string, ComponentState>>(new Map());
@@ -40,9 +54,20 @@ export function DashboardPage() {
       .catch((cause: unknown) => {
         setError(
           cause instanceof ApiError
-            ? `Could not load the graph: ${cause.message}`
+            ? `Could not load the concept graph: ${cause.message}`
             : "Could not reach the API. Is the backend running?",
         );
+      });
+
+    // A failure here is not fatal: a user who knows an identifier can still work without the
+    // list, so it does not replace the page with an error.
+    fetchLearners()
+      .then((found) => {
+        setLearners(found);
+        if (found.length > 0 && found[0] !== undefined) setStudentId(found[0].studentId);
+      })
+      .catch(() => {
+        setLearners([]);
       });
   }, []);
 
@@ -71,43 +96,72 @@ export function DashboardPage() {
 
   return (
     <>
-      <form
-        className={styles.controls}
-        onSubmit={(event) => {
-          event.preventDefault();
-          void runTrace();
-        }}
-      >
-        <label className={styles.field}>
-          <span>Learner</span>
-          <input
-            value={studentId}
-            onChange={(event) => {
-              setStudentId(event.target.value);
-            }}
-            required
+      <Guidance>
+        Pick a learner and the concept they got stuck on. The system walks backwards through
+        everything that concept depends on and stops at the{" "}
+        <Explain term="gap">earliest thing they have not learned yet</Explain> — the point
+        where teaching will actually help. Nothing here is guessed: every verdict shows what it
+        was based on.
+      </Guidance>
+
+      <Card title="Choose a learner and a concept" padded>
+        <div className={styles.pickers}>
+          <SearchList
+            label="Learner"
+            options={learners.map((learner) => ({
+              id: learner.studentId,
+              label: learner.studentId,
+              detail:
+                learner.componentsAssessed === 0
+                  ? "not assessed yet"
+                  : `${learner.componentsMastered.toString()} of ${learner.componentsAssessed.toString()} concepts mastered`,
+              badge:
+                learner.sessions === 0
+                  ? undefined
+                  : `${learner.sessions.toString()} session${learner.sessions === 1 ? "" : "s"}`,
+            }))}
+            selected={studentId}
+            onSelect={setStudentId}
+            placeholder="Search learners…"
+            emptyMessage="No learner matches that. Learners appear here once they have been assessed."
           />
-        </label>
-        <label className={styles.field}>
-          <span>Failed component</span>
-          <input
-            value={componentId}
-            onChange={(event) => {
-              setComponentId(event.target.value);
-            }}
-            list="components"
-            required
+
+          <SearchList
+            label="Concept the learner got stuck on"
+            options={(graph?.componentIds ?? []).map((id) => ({
+              id,
+              label: id,
+              detail: id.replace(/_/g, " "),
+            }))}
+            selected={componentId}
+            onSelect={setComponentId}
+            placeholder="Search concepts…"
+            emptyMessage="No concept matches that."
           />
-        </label>
-        <datalist id="components">
-          {(graph?.componentIds ?? []).slice(0, 1000).map((id) => (
-            <option key={id} value={id} />
-          ))}
-        </datalist>
-        <button type="submit" className={styles.run} disabled={busy || graph === null}>
-          {busy ? "Tracing…" : "Run diagnosis"}
-        </button>
-      </form>
+        </div>
+
+        <div className={styles.runRow}>
+          <p className={styles.chosen}>
+            {studentId === "" || componentId === "" ? (
+              "Choose one of each to continue."
+            ) : (
+              <>
+                Diagnosing <code>{studentId}</code> on <code>{componentId}</code>
+              </>
+            )}
+          </p>
+          <button
+            type="button"
+            className={styles.run}
+            onClick={() => {
+              void runTrace();
+            }}
+            disabled={busy || graph === null || studentId === "" || componentId === ""}
+          >
+            {busy ? "Working…" : "Find the gap"}
+          </button>
+        </div>
+      </Card>
 
       {error !== null ? (
         <p className={styles.error} role="alert">
@@ -117,32 +171,39 @@ export function DashboardPage() {
 
       <div className={styles.tiles}>
         <StatTile
-          label="Components in graph"
+          label="Concepts in the syllabus"
           value={graph === null ? "—" : graph.statistics.components.toLocaleString()}
-          note={graph === null ? "loading" : `${String(graph.statistics.edges)} prerequisite edges`}
+          note={
+            graph === null
+              ? "loading"
+              : `${graph.statistics.edges.toLocaleString()} "must learn first" links`
+          }
+          title="Every concept ingested from the dataset, and the prerequisite links between them"
         />
         <StatTile
-          label="Longest prerequisite chain"
+          label="Longest learning chain"
           value={graph === null ? "—" : String(graph.statistics.maxDepth)}
-          note={graph === null ? "loading" : `${String(graph.statistics.roots)} roots`}
+          note={graph === null ? "loading" : "concepts deep, start to finish"}
+          title="The longest run of concepts that must be learned in order"
         />
         <StatTile
-          label="Components visited"
+          label="Concepts checked"
           value={trace === null ? "—" : String(trace.visited)}
-          note={trace === null ? "no diagnosis run yet" : "in this walk"}
+          note={trace === null ? "run a diagnosis to fill this in" : "in this diagnosis"}
+          title="How many concepts the system had to look at before it found the gap"
         />
         <StatTile
-          label="Verdicts on weak evidence"
+          label="Answers it could not trust"
           value={trace === null ? "—" : String(weak)}
           tone={weak > 0 ? "warning" : "neutral"}
           note={
             trace === null
-              ? "no diagnosis run yet"
+              ? "run a diagnosis to fill this in"
               : weak === 0
-                ? "all verdicts supported"
-                : `of ${String(trace.visited)} visited`
+                ? "every verdict is well supported"
+                : `of ${String(trace.visited)} concepts checked`
           }
-          title="Components whose fitted guess and slip rates leave them barely able to tell mastery from guessing"
+          title="Concepts where a correct answer barely distinguishes knowing from guessing, so the verdict cannot be relied on"
         />
       </div>
 
@@ -198,10 +259,14 @@ export function DashboardPage() {
                 <table className={styles.table}>
                   <thead>
                     <tr>
-                      <th scope="col">Component</th>
-                      <th scope="col">Posterior</th>
-                      <th scope="col">Probes</th>
-                      <th scope="col">Evidence</th>
+                      <th scope="col">Concept</th>
+                      <th scope="col">
+                        <Explain term="posterior">Confidence</Explain>
+                      </th>
+                      <th scope="col">
+                        <Explain term="probe">Questions</Explain>
+                      </th>
+                      <th scope="col">Based on</th>
                       <th scope="col">Verdict</th>
                     </tr>
                   </thead>
@@ -211,9 +276,13 @@ export function DashboardPage() {
                         <th scope="row">
                           <code>{entry.componentId}</code>
                         </th>
-                        <td className="tabular">{entry.posterior.toFixed(4)}</td>
+                        <td className="tabular">{(entry.posterior * 100).toFixed(0)}%</td>
                         <td className="tabular">{entry.probesServed}</td>
-                        <td>{entry.evidence}</td>
+                        <td>
+                          <Explain term={entry.evidence === "pooled" ? "pooled" : "fitted"}>
+                            {entry.evidence === "pooled" ? "average data" : "its own data"}
+                          </Explain>
+                        </td>
                         <td>
                           <Badge tone={entry.mastered ? "good" : "critical"}>
                             {entry.mastered ? "mastered" : "not mastered"}

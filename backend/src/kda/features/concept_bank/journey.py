@@ -188,6 +188,27 @@ class LearnerJourney:
 
 
 @dataclass(frozen=True, slots=True)
+class LearnerSummary:
+    """Enough to recognise a learner in a list and choose between them.
+
+    Exists because the screens previously required knowing an identifier before anything
+    happened, which is only usable by someone who already knows the answer.
+    """
+
+    student_id: str
+    components_assessed: int
+    components_mastered: int
+    sessions: int
+    last_seen: datetime | None
+
+    def render(self) -> str:
+        return (
+            f"{self.student_id}: {self.components_mastered}/{self.components_assessed} "
+            f"mastered over {self.sessions} session(s)"
+        )
+
+
+@dataclass(frozen=True, slots=True)
 class ComponentPlacement:
     """Where a component sits in the dataset's own classification."""
 

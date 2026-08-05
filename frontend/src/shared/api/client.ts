@@ -15,6 +15,7 @@ import type {
   ComponentHistory,
   EvidenceSource,
   LearnerJourney,
+  LearnerSummary,
   MasteryState,
   PrerequisiteEdge,
   PrerequisiteGraph,
@@ -372,6 +373,25 @@ export function toJourney(value: unknown): LearnerJourney {
       };
     }),
   };
+}
+
+export function toLearnerList(value: unknown): LearnerSummary[] {
+  const body = asRecord(value, "learners");
+  return asArray(body.learners, "learners.learners").map((item, index) => {
+    const path = `learners.learners[${index.toString()}]`;
+    const entry = asRecord(item, path);
+    return {
+      studentId: asString(entry.student_id, `${path}.student_id`),
+      componentsAssessed: asNumber(entry.components_assessed, `${path}.components_assessed`),
+      componentsMastered: asNumber(entry.components_mastered, `${path}.components_mastered`),
+      sessions: asNumber(entry.sessions, `${path}.sessions`),
+      lastSeen: asNullableString(entry.last_seen, `${path}.last_seen`),
+    };
+  });
+}
+
+export async function fetchLearners(): Promise<LearnerSummary[]> {
+  return toLearnerList(await request("/students"));
 }
 
 export async function fetchJourney(studentId: string): Promise<LearnerJourney> {

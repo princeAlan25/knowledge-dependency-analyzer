@@ -16,6 +16,7 @@ from kda.api.dependencies import (
     get_curriculum_repository,
     get_graph,
     get_journey_reader,
+    get_learner_lister,
     get_tracer_factory,
 )
 from kda.api.errors import register_error_handlers
@@ -55,7 +56,8 @@ def create_app() -> FastAPI:
     app.include_router(build_backward_tracing_router(get_tracer_factory), prefix=API_PREFIX)
     app.include_router(build_knowledge_graph_router(get_graph), prefix=API_PREFIX)
     app.include_router(
-        build_concept_bank_router(get_bank_reader, get_journey_reader), prefix=API_PREFIX
+        build_concept_bank_router(get_bank_reader, get_journey_reader, get_learner_lister),
+        prefix=API_PREFIX,
     )
     app.include_router(build_curriculum_router(get_curriculum_repository), prefix=API_PREFIX)
 

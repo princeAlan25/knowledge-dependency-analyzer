@@ -1,11 +1,11 @@
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from datetime import datetime
 
 from pydantic import BaseModel, Field
 
 from kda.domain import KnowledgeComponentId
 from kda.features.concept_bank.bank import ConceptBankEntry
-from kda.features.concept_bank.journey import LearnerJourney
+from kda.features.concept_bank.journey import LearnerJourney, LearnerSummary
 
 
 class MasteryStateResponse(BaseModel):
@@ -17,6 +17,39 @@ class MasteryStateResponse(BaseModel):
     )
     evidence: str
     confirmed_at: datetime
+
+
+class LearnerSummaryResponse(BaseModel):
+    student_id: str
+    components_assessed: int
+    components_mastered: int
+    sessions: int
+    last_seen: datetime | None
+
+
+class LearnerListResponse(BaseModel):
+    """Everyone the system holds anything on, so a user can choose rather than recall.
+
+    Includes learners with bank entries but no session history, because they are people the
+    system knows about and omitting them would make the list quietly wrong.
+    """
+
+    learners: list[LearnerSummaryResponse]
+
+    @classmethod
+    def of(cls, summaries: Sequence[LearnerSummary]) -> "LearnerListResponse":
+        return cls(
+            learners=[
+                LearnerSummaryResponse(
+                    student_id=summary.student_id,
+                    components_assessed=summary.components_assessed,
+                    components_mastered=summary.components_mastered,
+                    sessions=summary.sessions,
+                    last_seen=summary.last_seen,
+                )
+                for summary in summaries
+            ]
+        )
 
 
 class AssessmentResponse(BaseModel):

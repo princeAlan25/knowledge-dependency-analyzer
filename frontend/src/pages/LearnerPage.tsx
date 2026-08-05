@@ -9,9 +9,11 @@
 import { useCallback, useEffect, useState } from "react";
 
 import { JourneyTree } from "@features/learner-journey/JourneyTree";
-import { ApiError, fetchJourney } from "@shared/api/client";
-import type { LearnerJourney } from "@shared/api/contracts";
+import { ApiError, fetchJourney, fetchLearners } from "@shared/api/client";
+import type { LearnerJourney, LearnerSummary } from "@shared/api/contracts";
 import { Card } from "@shared/ui/Card";
+import { Guidance } from "@shared/ui/Explain";
+import { SearchList } from "@shared/ui/SearchList";
 import { StatTile } from "@shared/ui/StatTile";
 
 import styles from "./LearnerPage.module.css";
@@ -21,8 +23,8 @@ function when(iso: string | null): string {
 }
 
 export function LearnerPage() {
-  const [studentId, setStudentId] = useState("131169");
-  const [pending, setPending] = useState("131169");
+  const [learners, setLearners] = useState<readonly LearnerSummary[]>([]);
+  const [studentId, setStudentId] = useState("");
   const [journey, setJourney] = useState<LearnerJourney | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -48,7 +50,22 @@ export function LearnerPage() {
   }, []);
 
   useEffect(() => {
-    load(studentId);
+    fetchLearners()
+      .then((found) => {
+        setLearners(found);
+        if (found.length > 0 && found[0] !== undefined) setStudentId(found[0].studentId);
+      })
+      .catch((cause: unknown) => {
+        setError(
+          cause instanceof ApiError
+            ? cause.message
+            : "Could not reach the API. Is the backend running?",
+        );
+      });
+  }, []);
+
+  useEffect(() => {
+    if (studentId !== "") load(studentId);
   }, [load, studentId]);
 
   const withoutHistory =
@@ -56,117 +73,133 @@ export function LearnerPage() {
 
   return (
     <>
-      <form
-        className={styles.controls}
-        onSubmit={(event) => {
-          event.preventDefault();
-          setStudentId(pending);
-        }}
-      >
-        <label className={styles.field}>
-          <span>Learner</span>
-          <input
-            value={pending}
-            onChange={(event) => {
-              setPending(event.target.value);
-            }}
-            required
+      <Guidance>
+        Everything the system has observed about one learner, newest information last. Concepts
+        are grouped the way the syllabus groups them, and each one can be opened to see every
+        time the learner was asked about it and how their standing changed.
+      </Guidance>
+
+      <div className={styles.layout}>
+        <Card title="Learners" subtitle={`${learners.length.toString()} on record`}>
+          <SearchList
+            label="Choose a learner"
+            options={learners.map((learner) => ({
+              id: learner.studentId,
+              label: learner.studentId,
+              detail:
+                learner.componentsAssessed === 0
+                  ? "not assessed yet"
+                  : `${learner.componentsMastered.toString()} of ${learner.componentsAssessed.toString()} mastered`,
+              badge:
+                learner.sessions === 0
+                  ? undefined
+                  : `${learner.sessions.toString()} session${learner.sessions === 1 ? "" : "s"}`,
+            }))}
+            selected={studentId}
+            onSelect={setStudentId}
+            placeholder="Search learners…"
+            emptyMessage="No learner matches that."
           />
-        </label>
-        <button type="submit" className={styles.run} disabled={busy}>
-          {busy ? "Loading…" : "Open profile"}
-        </button>
-      </form>
+        </Card>
 
-      {error !== null ? (
-        <p className={styles.error} role="alert">
-          {error}
-        </p>
-      ) : null}
-
-      {journey !== null ? (
-        <>
-          <div className={styles.tiles}>
-            <StatTile
-              label="Components assessed"
-              value={journey.componentsAssessed.toLocaleString()}
-              note="with recorded history"
-            />
-            <StatTile
-              label="Components mastered"
-              value={journey.componentsMastered.toLocaleString()}
-              tone={journey.componentsMastered > 0 ? "good" : "neutral"}
-              note={
-                journey.componentsAssessed === 0
-                  ? "nothing assessed yet"
-                  : `of ${journey.componentsAssessed.toString()} assessed`
-              }
-            />
-            <StatTile
-              label="Diagnostic sessions"
-              value={journey.sessions.length.toLocaleString()}
-              note={`${journey.totalProbes.toString()} probes answered`}
-            />
-            <StatTile
-              label="First seen"
-              value={when(journey.firstSeen)}
-              note={journey.lastSeen === null ? "never assessed" : `last ${when(journey.lastSeen)}`}
-            />
-          </div>
-
-          {withoutHistory > 0 ? (
-            <p className={styles.notice}>
-              {withoutHistory} component{withoutHistory === 1 ? " has" : "s have"} a concept bank
-              entry but no recorded history. Assessment history is kept from the point the log
-              was introduced, so anything assessed before that shows its standing without the
-              sessions behind it. Nothing has been invented to fill the gap.
+        <div className={styles.detail}>
+          {error !== null ? (
+            <p className={styles.error} role="alert">
+              {error}
             </p>
           ) : null}
 
-          <div className={styles.split}>
-            <Card
-              title="Journey"
-              subtitle="Area, topic, component, and every observation in the order it happened"
-            >
-              <JourneyTree areas={journey.areas} />
-            </Card>
+          {busy && journey === null ? <p className={styles.loading}>Loading…</p> : null}
 
-            <Card title="Sessions" subtitle="Oldest first" padded={false}>
-              {journey.sessions.length === 0 ? (
-                <p className={styles.emptySessions}>No sessions recorded yet.</p>
-              ) : (
-                <div className={styles.tableWrap}>
-                  <table className={styles.table}>
-                    <thead>
-                      <tr>
-                        <th scope="col">When</th>
-                        <th scope="col">Components</th>
-                        <th scope="col">Probes</th>
-                        <th scope="col">Mastered</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {journey.sessions.map((session) => (
-                        <tr key={session.sessionId}>
-                          <th scope="row" className={styles.stamp}>
-                            {new Date(session.startedAt).toLocaleString(undefined, {
-                              dateStyle: "medium",
-                              timeStyle: "short",
-                            })}
-                          </th>
-                          <td className="tabular">{session.components}</td>
-                          <td className="tabular">{session.probesServed}</td>
-                          <td className="tabular">{session.mastered}</td>
+          {journey !== null ? (
+            <>
+              <div className={styles.tiles}>
+                <StatTile
+                  label="Concepts checked"
+                  value={journey.componentsAssessed.toLocaleString()}
+                  note="that this learner has been asked about"
+                />
+                <StatTile
+                  label="Concepts mastered"
+                  value={journey.componentsMastered.toLocaleString()}
+                  tone={journey.componentsMastered > 0 ? "good" : "neutral"}
+                  note={
+                    journey.componentsAssessed === 0
+                      ? "nothing checked yet"
+                      : `of ${journey.componentsAssessed.toString()} checked`
+                  }
+                />
+                <StatTile
+                  label="Sittings"
+                  value={journey.sessions.length.toLocaleString()}
+                  note={`${journey.totalProbes.toString()} question${journey.totalProbes === 1 ? "" : "s"} answered`}
+                  title="Each time this learner sat down and was asked about one or more concepts"
+                />
+                <StatTile
+                  label="First seen"
+                  value={when(journey.firstSeen)}
+                  note={
+                    journey.lastSeen === null ? "never assessed" : `last ${when(journey.lastSeen)}`
+                  }
+                />
+              </div>
+
+              {withoutHistory > 0 ? (
+                <p className={styles.notice}>
+                  {withoutHistory} concept{withoutHistory === 1 ? " was" : "s were"} checked
+                  before this system started keeping a history, so {withoutHistory === 1 ? "it shows" : "they show"}{" "}
+                  a current standing with no sittings behind it. Nothing has been invented to
+                  fill the gap.
+                </p>
+              ) : null}
+
+              <Card
+                title="Learning journey"
+                subtitle="Grouped as the syllabus groups them. Open a concept to see every time it was checked."
+              >
+                <JourneyTree areas={journey.areas} />
+              </Card>
+
+              <Card title="Sittings" subtitle="Oldest first" padded={false}>
+                {journey.sessions.length === 0 ? (
+                  <p className={styles.emptySessions}>
+                    No sittings recorded yet. One appears here each time this learner is
+                    diagnosed.
+                  </p>
+                ) : (
+                  <div className={styles.tableWrap}>
+                    <table className={styles.table}>
+                      <thead>
+                        <tr>
+                          <th scope="col">When</th>
+                          <th scope="col">Concepts checked</th>
+                          <th scope="col">Questions asked</th>
+                          <th scope="col">Mastered</th>
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-            </Card>
-          </div>
-        </>
-      ) : null}
+                      </thead>
+                      <tbody>
+                        {journey.sessions.map((session) => (
+                          <tr key={session.sessionId}>
+                            <th scope="row" className={styles.stamp}>
+                              {new Date(session.startedAt).toLocaleString(undefined, {
+                                dateStyle: "medium",
+                                timeStyle: "short",
+                              })}
+                            </th>
+                            <td className="tabular">{session.components}</td>
+                            <td className="tabular">{session.probesServed}</td>
+                            <td className="tabular">{session.mastered}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </Card>
+            </>
+          ) : null}
+        </div>
+      </div>
     </>
   );
 }

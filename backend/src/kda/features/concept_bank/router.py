@@ -6,23 +6,29 @@ plain callable rather than a repository or a session, so nothing about how the b
 reaches the HTTP layer.
 """
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, status
 
 from kda.domain import KnowledgeComponentId
 from kda.features.concept_bank.bank import ConceptBankEntry
-from kda.features.concept_bank.journey import LearnerJourney
-from kda.features.concept_bank.schemas import LearnerJourneyResponse, StudentMasteryResponse
+from kda.features.concept_bank.journey import LearnerJourney, LearnerSummary
+from kda.features.concept_bank.schemas import (
+    LearnerJourneyResponse,
+    LearnerListResponse,
+    StudentMasteryResponse,
+)
 
 BankReader = Callable[[str], Mapping[KnowledgeComponentId, ConceptBankEntry]]
 JourneyReader = Callable[[str], tuple[LearnerJourney, int]]
+LearnerLister = Callable[[], Sequence[LearnerSummary]]
 
 
 def build_router(
     bank_provider: Callable[[], BankReader],
     journey_provider: Callable[[], JourneyReader],
+    learners_provider: Callable[[], LearnerLister],
 ) -> APIRouter:
     router = APIRouter(prefix="/students", tags=["concept-bank"])
 
@@ -43,6 +49,18 @@ def build_router(
         than as an error.
         """
         return StudentMasteryResponse.of(student_id, read(student_id))
+
+    @router.get(
+        "",
+        response_model=LearnerListResponse,
+        status_code=status.HTTP_200_OK,
+        summary="Every learner the system holds anything on",
+    )
+    def list_learners(
+        known: Annotated[LearnerLister, Depends(learners_provider)],
+    ) -> LearnerListResponse:
+        """So a user can pick from a list rather than having to know an identifier."""
+        return LearnerListResponse.of(known())
 
     @router.get(
         "/{student_id}/journey",
