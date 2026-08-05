@@ -63,6 +63,7 @@
 
 .tableWrap {
   overflow-x: auto;
+  max-width: 100%;
 }
 
 .table {
@@ -78,6 +79,14 @@
   border-bottom: 1px solid var(--line);
   font-weight: 400;
   white-space: nowrap;
+}
+
+/* Concept identifiers run long. The name column wraps rather than forcing a horizontal
+   scroll that hides the verdict, which is the column a reader actually needs. */
+.table tbody th[scope="row"] {
+  white-space: normal;
+  word-break: break-word;
+  min-width: 14rem;
 }
 
 .table thead th {

@@ -210,10 +210,18 @@ export function PosteriorChart({ steps, threshold, gapComponentId }: PosteriorCh
 
       {active !== null && active !== undefined ? (
         <div
-          className={styles.tooltip}
+          className={cx(
+            styles.tooltip,
+            // Anchored away from whichever edge it is near, so it never runs outside the
+            // card. Without this the first and last points push it off the side, and a point
+            // near the top pushes it above the chart.
+            active.x > WIDTH * 0.66 && styles.tooltipRight,
+            active.x < WIDTH * 0.33 && styles.tooltipLeft,
+            active.y < HEIGHT * 0.35 && styles.tooltipBelow,
+          )}
           style={{
-            left: `${String((active.x / WIDTH) * 100)}%`,
-            top: `${String((active.y / HEIGHT) * 100)}%`,
+            left: `${((active.x / WIDTH) * 100).toFixed(2)}%`,
+            top: `${((active.y / HEIGHT) * 100).toFixed(2)}%`,
           }}
         >
           <p className={styles.tooltipName}>{active.step.componentId}</p>

@@ -3,7 +3,11 @@
   border: 1px solid var(--line);
   border-radius: var(--radius);
   box-shadow: var(--shadow);
-  overflow: hidden;
+  /* Deliberately not `overflow: hidden`. That clips anything a child draws outside its own
+     box - chart tooltips, axis labels sitting past the plot edge - and the clipping is
+     invisible until someone notices content has gone missing. Children that need to be
+     clipped to the rounded corner say so themselves. */
+  min-width: 0;
 }
 
 .header {
@@ -13,6 +17,12 @@
   gap: 1rem;
   padding: 0.9rem 1.1rem;
   border-bottom: 1px solid var(--line);
+  border-radius: var(--radius) var(--radius) 0 0;
+  min-width: 0;
+}
+
+.header > div {
+  min-width: 0;
 }
 
 .title {
@@ -30,4 +40,12 @@
 
 .body {
   padding: 1.1rem;
+  min-width: 0;
+}
+
+/* Tables and other full-bleed children clip themselves to the card's bottom corners, since
+   the card no longer does it for them. */
+.flush {
+  border-radius: 0 0 var(--radius) var(--radius);
+  overflow: hidden;
 }

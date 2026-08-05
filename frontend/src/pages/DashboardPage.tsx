@@ -12,6 +12,7 @@
 import { useCallback, useEffect, useState } from "react";
 
 import { buildStates, tracePath, type ComponentState } from "@entities/mastery-state/model";
+import { CurriculumStatus } from "@features/curriculum-status/CurriculumStatus";
 import { DagExplorer } from "@features/dag-explorer/DagExplorer";
 import { Legend } from "@features/dag-explorer/Legend";
 import { GapReport } from "@features/gap-report/GapReport";
@@ -299,12 +300,15 @@ export function DashboardPage() {
       ) : (
         <Card title="No diagnosis yet">
           <p className={styles.hint}>
-            Enter a learner and a component they failed, then run the diagnosis. The walk goes
-            backwards through that component&rsquo;s prerequisites and stops at the earliest
-            one the learner has not mastered but is equipped to learn.
+            Choose a learner and the concept they got stuck on, then press{" "}
+            <strong>Find the gap</strong>. The system works backwards through everything that
+            concept depends on and stops at the first thing the learner has not learned yet but
+            is ready to learn.
           </p>
         </Card>
       )}
+
+      <CurriculumStatus subDomain="linear_equations" />
     </>
   );
 }

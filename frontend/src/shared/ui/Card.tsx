@@ -32,7 +32,7 @@ export function Card({
           {action}
         </header>
       ) : null}
-      <div className={cx(padded && styles.body)}>{children}</div>
+      <div className={cx(padded ? styles.body : styles.flush)}>{children}</div>
     </section>
   );
 }

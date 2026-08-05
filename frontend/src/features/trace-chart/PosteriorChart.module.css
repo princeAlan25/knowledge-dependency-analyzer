@@ -1,6 +1,10 @@
 .figure {
   margin: 0;
   position: relative;
+  /* Room for the axis and threshold labels the plot draws outside its own box, so nothing
+     needs clipping and nothing escapes the card. */
+  padding: 0.25rem 0.25rem 0;
+  min-width: 0;
 }
 
 .svg {
@@ -127,12 +131,34 @@
   background: var(--surface);
   border: 1px solid var(--line-strong);
   border-radius: var(--radius-sm);
-  box-shadow: 0 4px 12px rgba(11, 11, 11, 0.1);
+  box-shadow: 0 4px 12px rgba(11, 11, 11, 0.12);
   padding: 0.5rem 0.65rem;
   pointer-events: none;
   min-width: 11rem;
   max-width: 17rem;
-  z-index: 2;
+  z-index: 3;
+}
+
+/* Near an edge, the tooltip hangs off the opposite side of the point rather than being
+   centred on it, so it stays inside the card. */
+.tooltipLeft {
+  transform: translate(-0.5rem, calc(-100% - 14px));
+}
+
+.tooltipRight {
+  transform: translate(calc(-100% + 0.5rem), calc(-100% - 14px));
+}
+
+.tooltipBelow.tooltip {
+  transform: translate(-50%, 14px);
+}
+
+.tooltipBelow.tooltipLeft {
+  transform: translate(-0.5rem, 14px);
+}
+
+.tooltipBelow.tooltipRight {
+  transform: translate(calc(-100% + 0.5rem), 14px);
 }
 
 .tooltipName {

@@ -5,9 +5,17 @@
  * diagnosis needs the second more than the first, and the charter's case for this system over
  * a deep knowledge-tracing model rests on the halt being explainable — so the reasoning is
  * given the same room as the picture, not tucked into a tooltip.
+ *
+ * The steps are a list rather than a table. This sits in a narrow column beside the chart, and
+ * four columns of concept name, posterior, evidence and verdict do not fit in it: the name
+ * pushes the verdict off the edge, which is the column the row is read for. Stacking each step
+ * lets the name wrap and keeps its facts on screen.
  */
 
 import type { Trace } from "@shared/api/contracts";
+import { Badge } from "@shared/ui/Badge";
+import { Explain } from "@shared/ui/Explain";
+import { cx } from "@shared/lib/cx";
 
 import styles from "./GapReport.module.css";
 
@@ -20,74 +28,83 @@ export function GapReport({ trace }: GapReportProps) {
 
   return (
     <section className={styles.report} aria-label="Diagnosis">
-      <h2 className={styles.heading}>
-        {gap === null ? "No unmastered prerequisite found" : "Earliest unmastered prerequisite"}
-      </h2>
+      <h3 className={styles.heading}>
+        {gap === null ? "Nothing missing was found" : "Start teaching here"}
+      </h3>
 
       {gap === null ? (
         <p className={styles.prose}>
-          Every prerequisite of <code>{trace.failedComponentId}</code> came back mastered. The
-          failure is not explained by a missing prerequisite in this graph.
+          Every concept behind <code className={styles.inline}>{trace.failedComponentId}</code>{" "}
+          came back as already learned. This failure is not explained by a missing earlier
+          concept.
         </p>
       ) : (
-        <p className={styles.prose}>
-          <code className={styles.gap}>{gap}</code> — unmastered, with every prerequisite of
-          its own mastered. This is the earliest point at which teaching can succeed.
-        </p>
+        <>
+          <p className={styles.gap}>
+            <code>{gap}</code>
+          </p>
+          <p className={styles.prose}>
+            The learner has not mastered this, but has mastered everything it depends on — so
+            it is the earliest point where teaching will actually take hold.
+          </p>
+        </>
       )}
 
       {trace.gapIsWeak ? (
         <p className={styles.caution}>
-          The evidence at this component cannot settle the question. Its fitted guess and slip
-          rates leave it barely able to tell mastery from guessing, so treat the diagnosis as a
-          suggestion rather than a finding.
+          The evidence here cannot settle the question: this concept&rsquo;s{" "}
+          <Explain term="weak">questions barely tell knowing from guessing</Explain>. Treat this
+          as a suggestion rather than a finding.
         </p>
       ) : null}
 
       {trace.weakVerdicts > 0 && !trace.gapIsWeak ? (
         <p className={styles.caution}>
-          {trace.weakVerdicts} of {trace.visited} verdicts along the way rest on parameters too
-          weak to be relied on. The gap itself is not one of them.
+          {trace.weakVerdicts} of {trace.visited} concepts along the way were judged on{" "}
+          <Explain term="weak">evidence too weak to rely on</Explain>. The answer above is not
+          one of them.
         </p>
       ) : null}
 
-      <table className={styles.steps}>
-        <caption className={styles.caption}>
-          The walk, in order. Threshold {trace.threshold.toFixed(2)}; {trace.visited} components
-          visited.
-        </caption>
-        <thead>
-          <tr>
-            <th scope="col">Component</th>
-            <th scope="col">Posterior</th>
-            <th scope="col">Evidence</th>
-            <th scope="col">Verdict</th>
-          </tr>
-        </thead>
-        <tbody>
-          {trace.steps.map((step) => (
-            <tr
-              key={step.componentId}
-              className={step.componentId === gap ? styles.gapRow : undefined}
-            >
-              <th scope="row" style={{ paddingLeft: `${String(step.depth * 0.9)}rem` }}>
-                <code>{step.componentId}</code>
-              </th>
-              <td className={styles.number}>{step.posterior.toFixed(4)}</td>
-              <td>
-                {step.evidence}
-                {step.weak ? (
-                  <span className={styles.weak} title="Barely distinguishes mastery from guessing">
-                    {" "}
-                    weak d={step.discriminability.toFixed(2)}
-                  </span>
-                ) : null}
-              </td>
-              <td>{step.mastered ? "mastered" : "not mastered"}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <h4 className={styles.stepsHeading}>
+        The walk, in order · {trace.visited} concept{trace.visited === 1 ? "" : "s"} ·{" "}
+        <Explain term="threshold">threshold {trace.threshold.toFixed(2)}</Explain>
+      </h4>
+
+      <ol className={styles.steps}>
+        {trace.steps.map((step) => (
+          <li
+            key={step.componentId}
+            className={cx(styles.step, step.componentId === gap && styles.stepGap)}
+            style={{ marginLeft: `${(Math.min(step.depth, 6) * 0.55).toFixed(2)}rem` }}
+          >
+            <code className={styles.stepName}>{step.componentId}</code>
+            <div className={styles.stepFacts}>
+              <span className={cx(styles.confidence, "tabular")}>
+                {(step.posterior * 100).toFixed(0)}%
+              </span>
+              <Badge tone={step.mastered ? "good" : "critical"}>
+                {step.mastered ? "knows it" : "does not"}
+              </Badge>
+              {step.weak ? (
+                <>
+                  <Badge tone="warning">unreliable</Badge>
+                  {/* The number stays on the page, not only in the chart's tooltip: a value
+                      reachable solely by hovering is not reachable at all for many readers. */}
+                  <Explain term="discriminability">
+                    <span className={styles.evidence}>d={step.discriminability.toFixed(2)}</span>
+                  </Explain>
+                </>
+              ) : null}
+              {step.evidence === "pooled" ? (
+                <Explain term="pooled">
+                  <span className={styles.evidence}>average data</span>
+                </Explain>
+              ) : null}
+            </div>
+          </li>
+        ))}
+      </ol>
     </section>
   );
 }

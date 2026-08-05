@@ -29,54 +29,63 @@ const trace = (overrides: Partial<Trace> = {}): Trace => ({
 });
 
 describe("GapReport", () => {
-  it("names the gap, in the prose and again in the walk it came from", () => {
+  it("names the gap, in the conclusion and again in the walk it came from", () => {
     render(<GapReport trace={trace()} />);
 
-    expect(
-      screen.getByRole("heading", { name: /Earliest unmastered prerequisite/i }),
-    ).toBeInTheDocument();
-    // Twice on purpose: once as the conclusion, once as the row it was reached at.
+    expect(screen.getByRole("heading", { name: /Start teaching here/i })).toBeInTheDocument();
+    // Twice on purpose: once as the answer, once as the step it was reached at.
     expect(screen.getAllByText("base")).toHaveLength(2);
   });
 
   it("says so when the walk found nothing missing", () => {
     render(<GapReport trace={trace({ gapComponentId: null, haltReason: "all_mastered" })} />);
-    expect(screen.getByText(/No unmastered prerequisite found/i)).toBeInTheDocument();
+
+    expect(screen.getByRole("heading", { name: /Nothing missing was found/i })).toBeInTheDocument();
   });
 
-  it("warns loudly when the gap itself rests on evidence that cannot settle it", () => {
+  it("warns loudly when the answer itself rests on evidence that cannot settle it", () => {
     render(<GapReport trace={trace({ gapIsWeak: true })} />);
+
     expect(screen.getByText(/cannot settle the question/i)).toBeInTheDocument();
   });
 
-  it("distinguishes weak verdicts elsewhere from a weak gap", () => {
+  it("distinguishes weak verdicts elsewhere from a weak answer", () => {
     render(<GapReport trace={trace({ weakVerdicts: 1, gapIsWeak: false })} />);
 
-    expect(screen.getByText(/The gap itself is not one of them/i)).toBeInTheDocument();
+    expect(screen.getByText(/The answer above is not one of them/i)).toBeInTheDocument();
     expect(screen.queryByText(/cannot settle the question/i)).not.toBeInTheDocument();
   });
 
   it("stays quiet when every verdict holds", () => {
     render(<GapReport trace={trace()} />);
 
-    expect(screen.queryByText(/weak/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/unreliable/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/cannot settle/i)).not.toBeInTheDocument();
   });
 
-  it("lists every visited component with its posterior", () => {
+  it("shows each visited concept's confidence as a percentage", () => {
     render(<GapReport trace={trace()} />);
 
-    expect(screen.getByText("0.2000")).toBeInTheDocument();
-    expect(screen.getByText("0.3000")).toBeInTheDocument();
+    expect(screen.getByText("20%")).toBeInTheDocument();
+    expect(screen.getByText("30%")).toBeInTheDocument();
   });
 
-  it("shows the discriminability behind a weak verdict rather than just flagging it", () => {
+  it("keeps the discriminability number on the page rather than only in a tooltip", () => {
     render(<GapReport trace={trace({ steps: [step("top", 0.2, true)] })} />);
+
     expect(screen.getByText(/d=0\.42/)).toBeInTheDocument();
   });
 
   it("states the threshold the verdicts were taken against", () => {
     render(<GapReport trace={trace()} />);
-    expect(screen.getByText(/Threshold 0\.95/)).toBeInTheDocument();
+
+    expect(screen.getByText(/threshold 0\.95/i)).toBeInTheDocument();
+  });
+
+  it("says plainly whether the learner knows each concept", () => {
+    render(<GapReport trace={trace({ steps: [step("top", 0.99), step("base", 0.1)] })} />);
+
+    expect(screen.getByText("knows it")).toBeInTheDocument();
+    expect(screen.getByText("does not")).toBeInTheDocument();
   });
 });

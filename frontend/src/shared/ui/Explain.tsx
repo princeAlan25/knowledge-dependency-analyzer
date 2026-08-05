@@ -9,6 +9,8 @@
  * different ways in two places.
  */
 
+import type { ReactNode } from "react";
+
 import styles from "./Explain.module.css";
 
 export const GLOSSARY = {
@@ -38,20 +40,28 @@ export type Term = keyof typeof GLOSSARY;
 
 export interface ExplainProps {
   readonly term: Term;
-  /** Overrides the term itself as the visible text. */
-  readonly children?: string;
+  /** Overrides the term itself as the visible text. Any node, since callers wrap markup. */
+  readonly children?: ReactNode;
 }
 
 /**
  * A term with its definition attached.
  *
  * The definition is in the accessible name as well as the tooltip, so it is available to a
- * screen reader and on keyboard focus rather than to a mouse alone.
+ * screen reader and on keyboard focus rather than to a mouse alone. The accessible name is
+ * built from the term rather than from the visible children, because children may be markup
+ * and the term is always a plain word.
  */
 export function Explain({ term, children }: ExplainProps) {
   const definition = GLOSSARY[term];
   return (
-    <span className={styles.term} title={definition} tabIndex={0} role="note" aria-label={`${children ?? term}: ${definition}`}>
+    <span
+      className={styles.term}
+      title={definition}
+      tabIndex={0}
+      role="note"
+      aria-label={`${term}: ${definition}`}
+    >
       {children ?? term}
       <span className={styles.marker} aria-hidden="true">
         ?
@@ -61,6 +71,6 @@ export function Explain({ term, children }: ExplainProps) {
 }
 
 /** A block of guidance at the top of a screen, answering "what am I looking at". */
-export function Guidance({ children }: { readonly children: React.ReactNode }) {
+export function Guidance({ children }: { readonly children: ReactNode }) {
   return <p className={styles.guidance}>{children}</p>;
 }
