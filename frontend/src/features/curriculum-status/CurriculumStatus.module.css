@@ -1,0 +1,83 @@
+.facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  gap: 0.9rem 1.4rem;
+  margin: 0 0 1.1rem;
+}
+
+.facts div {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  min-width: 0;
+}
+
+.facts dt {
+  font-size: 0.74rem;
+  color: var(--ink-muted);
+}
+
+.facts dd {
+  margin: 0;
+  font-size: 1.15rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.models {
+  font-size: 0.82rem !important;
+  font-weight: 500 !important;
+  font-family: var(--mono);
+  word-break: break-word;
+  color: var(--ink-secondary);
+}
+
+.progressRow {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  flex-wrap: wrap;
+}
+
+/* The unfilled track is a lighter step of the fill's own hue, so the state reads across the
+   whole bar rather than only where it is filled. */
+.track {
+  flex: 1;
+  min-width: 8rem;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--series-1-soft);
+  overflow: hidden;
+}
+
+.fill {
+  height: 100%;
+  background: var(--series-1);
+  border-radius: 999px;
+}
+
+.progressLabel {
+  margin: 0;
+  font-size: 0.78rem;
+  color: var(--ink-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.note {
+  margin: 0.9rem 0 0;
+  font-size: 0.82rem;
+  color: var(--ink-secondary);
+  line-height: 1.55;
+}
+
+.note a {
+  color: var(--accent);
+}
+
+.empty {
+  margin: 0;
+  color: var(--ink-muted);
+  font-size: 0.85rem;
+  line-height: 1.55;
+}

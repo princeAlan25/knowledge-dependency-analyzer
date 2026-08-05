@@ -142,6 +142,72 @@ export interface Agreement {
   readonly interRaterNote: string | null;
 }
 
+export interface Assessment {
+  readonly prior: number;
+  readonly posterior: number;
+  readonly mastered: boolean;
+  readonly probesServed: number;
+  readonly evidence: EvidenceSource;
+  readonly sessionId: string;
+  readonly observedAt: string;
+}
+
+export interface ComponentHistory {
+  readonly componentId: string;
+  readonly mastered: boolean;
+  readonly sessions: number;
+  readonly totalProbes: number;
+  readonly firstSeen: string;
+  readonly assessments: readonly Assessment[];
+}
+
+export interface TopicHistory {
+  readonly topic: string;
+  readonly assessed: number;
+  readonly mastered: number;
+  readonly components: readonly ComponentHistory[];
+}
+
+export interface AreaHistory {
+  readonly area: string;
+  readonly assessed: number;
+  readonly mastered: number;
+  readonly topics: readonly TopicHistory[];
+}
+
+export interface SessionSummary {
+  readonly sessionId: string;
+  readonly startedAt: string;
+  readonly components: number;
+  readonly probesServed: number;
+  readonly mastered: number;
+}
+
+export interface LearnerJourney {
+  readonly studentId: string;
+  readonly componentsAssessed: number;
+  readonly componentsMastered: number;
+  readonly totalProbes: number;
+  readonly firstSeen: string | null;
+  readonly lastSeen: string | null;
+  /**
+   * Entries in the concept bank. May exceed the components with recorded history, because
+   * history is kept only from the point the assessment log shipped — the screen says so
+   * rather than implying a learner with entries and no history did nothing.
+   */
+  readonly bankedComponents: number;
+  readonly areas: readonly AreaHistory[];
+  readonly sessions: readonly SessionSummary[];
+}
+
+export interface LearnerSummary {
+  readonly studentId: string;
+  readonly componentsAssessed: number;
+  readonly componentsMastered: number;
+  readonly sessions: number;
+  readonly lastSeen: string | null;
+}
+
 export interface StudentMastery {
   readonly studentId: string;
   /**

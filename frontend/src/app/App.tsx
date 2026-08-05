@@ -1,10 +1,9 @@
 /**
  * The application shell.
  *
- * Two pages, so there is now something to route between. The route lives in the URL hash
- * rather than in component state, because a lecturer sent a link to the review screen should
- * land on it, and because a reload part way through a review should not return them to the
- * dashboard.
+ * Two pages, so there is something to route between. The route lives in the URL hash rather
+ * than in component state, because a lecturer sent a link to the review screen should land on
+ * it, and because a reload part way through a review should not return them to the dashboard.
  *
  * No routing library. Two static routes need a lookup and a `hashchange` listener; a
  * dependency here would be more code to justify at a defence than it saves. When there is
@@ -13,17 +12,44 @@
 
 import { useEffect, useState } from "react";
 
+import { AppShell, type NavGroup } from "@app/AppShell";
 import { CurriculumReviewPage } from "@pages/CurriculumReviewPage";
 import { DashboardPage } from "@pages/DashboardPage";
-
-import styles from "./App.module.css";
+import { LearnerPage } from "@pages/LearnerPage";
 
 const ROUTES = {
-  "#/review": { label: "Curriculum review", element: <CurriculumReviewPage /> },
-  "#/": { label: "Diagnosis", element: <DashboardPage /> },
+  "#/": {
+    title: "Diagnosis",
+    subtitle: "Trace a learner's failure back to the earliest prerequisite they have not mastered",
+    element: <DashboardPage />,
+  },
+  "#/learner": {
+    title: "Learner profile",
+    subtitle: "Everything observed about one learner, in the order it happened",
+    element: <LearnerPage />,
+  },
+  "#/review": {
+    title: "Curriculum review",
+    subtitle: "Judge the prerequisite relations a language model proposed",
+    element: <CurriculumReviewPage />,
+  },
 } as const;
 
 type Route = keyof typeof ROUTES;
+
+const NAV: readonly NavGroup[] = [
+  {
+    heading: "Diagnose",
+    items: [
+      { route: "/", label: "Diagnosis", glyph: "◎" },
+      { route: "/learner", label: "Learner profile", glyph: "◍" },
+    ],
+  },
+  {
+    heading: "Curriculum",
+    items: [{ route: "/review", label: "Curriculum review", glyph: "◈" }],
+  },
+];
 
 function currentRoute(): Route {
   const hash = window.location.hash;
@@ -43,21 +69,16 @@ export function App() {
     };
   }, []);
 
+  const page = ROUTES[route];
+
   return (
-    <>
-      <nav className={styles.nav} aria-label="Sections">
-        {(Object.keys(ROUTES) as Route[]).map((path) => (
-          <a
-            key={path}
-            href={path}
-            className={route === path ? styles.active : undefined}
-            aria-current={route === path ? "page" : undefined}
-          >
-            {ROUTES[path].label}
-          </a>
-        ))}
-      </nav>
-      {ROUTES[route].element}
-    </>
+    <AppShell
+      groups={NAV}
+      route={route.slice(1)}
+      title={page.title}
+      subtitle={page.subtitle}
+    >
+      {page.element}
+    </AppShell>
   );
 }

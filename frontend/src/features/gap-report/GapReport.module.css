@@ -1,77 +1,118 @@
 .report {
   display: flex;
   flex-direction: column;
-  gap: 0.5rem;
+  gap: 0.6rem;
+  min-width: 0;
 }
 
 .heading {
-  font-size: 0.85rem;
+  font-size: 0.72rem;
   font-weight: 600;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: var(--muted);
+  color: var(--ink-muted);
   margin: 0;
+}
+
+.gap {
+  margin: 0;
+  font-size: 1.02rem;
+  font-weight: 600;
+  color: var(--ink);
+  /* Concept identifiers are long and have no spaces to break on. */
+  word-break: break-word;
+  overflow-wrap: anywhere;
+}
+
+.inline {
+  word-break: break-word;
+  overflow-wrap: anywhere;
 }
 
 .prose {
   margin: 0;
-  line-height: 1.5;
-}
-
-.gap {
-  font-size: 1.05rem;
-  font-weight: 600;
+  line-height: 1.55;
+  color: var(--ink-secondary);
+  font-size: 0.86rem;
 }
 
 .caution {
-  margin: 0;
+  margin: 0.2rem 0 0;
   padding: 0.6rem 0.75rem;
-  border-left: 3px solid #b08a25;
-  background: #fbf6e8;
+  border: 1px solid color-mix(in srgb, var(--warning) 35%, transparent);
+  border-left: 3px solid var(--warning);
+  border-radius: var(--radius-sm);
+  background: var(--warning-soft);
+  color: var(--warning-ink);
   line-height: 1.5;
-  font-size: 0.92rem;
+  font-size: 0.82rem;
+}
+
+.stepsHeading {
+  margin: 0.9rem 0 0;
+  padding-top: 0.8rem;
+  border-top: 1px solid var(--line);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
 }
 
 .steps {
-  border-collapse: collapse;
-  width: 100%;
-  font-size: 0.88rem;
-  margin-top: 0.5rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  max-height: 26rem;
+  overflow-y: auto;
+  min-width: 0;
 }
 
-.caption {
-  text-align: left;
-  color: var(--muted);
-  font-size: 0.82rem;
-  padding-bottom: 0.4rem;
+/* Each step stacks its name above its facts, so a long identifier wraps instead of pushing
+   the verdict out of the column. */
+.step {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  padding: 0.5rem 0.6rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  min-width: 0;
 }
 
-.steps th,
-.steps td {
-  text-align: left;
-  padding: 0.3rem 0.6rem 0.3rem 0;
-  border-bottom: 1px solid var(--line);
-  font-weight: 400;
+.stepGap {
+  border-color: var(--ink);
+  border-width: 2px;
+  background: var(--surface-sunken);
 }
 
-.steps thead th {
-  font-weight: 600;
-  color: var(--muted);
-  font-size: 0.8rem;
+.stepName {
+  font-size: 0.78rem;
+  word-break: break-word;
+  overflow-wrap: anywhere;
+  line-height: 1.35;
 }
 
-.gapRow {
-  background: #f6f6f4;
-  font-weight: 600;
+.stepFacts {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex-wrap: wrap;
 }
 
-.number {
+.confidence {
   font-family: var(--mono);
-  font-variant-numeric: tabular-nums;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--ink-secondary);
+  min-width: 2.6rem;
 }
 
-.weak {
-  color: #8a6d1f;
-  font-family: var(--mono);
-  font-size: 0.82rem;
+.evidence {
+  font-size: 0.74rem;
+  color: var(--ink-muted);
 }

@@ -1,0 +1,188 @@
+.figure {
+  margin: 0;
+  position: relative;
+  /* Room for the axis and threshold labels the plot draws outside its own box, so nothing
+     needs clipping and nothing escapes the card. */
+  padding: 0.25rem 0.25rem 0;
+  min-width: 0;
+}
+
+.svg {
+  width: 100%;
+  height: auto;
+  display: block;
+  overflow: visible;
+}
+
+/* Recessive chrome: hairline, solid, one step off the surface. */
+.grid {
+  stroke: var(--grid);
+  stroke-width: 1;
+}
+
+.axis {
+  stroke: var(--axis);
+  stroke-width: 1;
+}
+
+.tick,
+.axisLabel {
+  fill: var(--ink-muted);
+  font-size: 10.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.axisLabel {
+  font-variant-numeric: normal;
+}
+
+/* The decision baseline. Dashed only because it is a reference rule, not data. */
+.threshold {
+  stroke: var(--ink-muted);
+  stroke-width: 1;
+  stroke-dasharray: 4 4;
+}
+
+.thresholdLabel {
+  fill: var(--ink-muted);
+  font-size: 10.5px;
+}
+
+.line {
+  fill: none;
+  stroke: var(--series-1);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+/* Every marker carries a 2px surface ring so it stays legible where it crosses the line. */
+.masteredMarker,
+.failedMarker,
+.gapMarker {
+  stroke: var(--surface);
+  stroke-width: 2;
+}
+
+.masteredMarker {
+  fill: var(--good);
+}
+
+.failedMarker {
+  fill: var(--critical);
+}
+
+.gapMarker {
+  fill: var(--ink);
+}
+
+.gapLabel {
+  fill: var(--ink);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.crosshair {
+  stroke: var(--line-strong);
+  stroke-width: 1;
+}
+
+.key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 1.4rem;
+  list-style: none;
+  margin: 0.7rem 0 0;
+  padding: 0;
+  font-size: 0.76rem;
+  color: var(--ink-secondary);
+}
+
+.key li {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.keyDot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  display: inline-block;
+  flex: none;
+  box-shadow: 0 0 0 2px var(--surface);
+}
+
+.keyMastered {
+  background: var(--good);
+}
+
+.keyFailed {
+  background: var(--critical);
+}
+
+.keyGap {
+  background: var(--ink);
+}
+
+.tooltip {
+  position: absolute;
+  transform: translate(-50%, calc(-100% - 14px));
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  box-shadow: 0 4px 12px rgba(11, 11, 11, 0.12);
+  padding: 0.5rem 0.65rem;
+  pointer-events: none;
+  min-width: 11rem;
+  max-width: 17rem;
+  z-index: 3;
+}
+
+/* Near an edge, the tooltip hangs off the opposite side of the point rather than being
+   centred on it, so it stays inside the card. */
+.tooltipLeft {
+  transform: translate(-0.5rem, calc(-100% - 14px));
+}
+
+.tooltipRight {
+  transform: translate(calc(-100% + 0.5rem), calc(-100% - 14px));
+}
+
+.tooltipBelow.tooltip {
+  transform: translate(-50%, 14px);
+}
+
+.tooltipBelow.tooltipLeft {
+  transform: translate(-0.5rem, 14px);
+}
+
+.tooltipBelow.tooltipRight {
+  transform: translate(calc(-100% + 0.5rem), 14px);
+}
+
+.tooltipName {
+  margin: 0 0 0.25rem;
+  font-family: var(--mono);
+  font-size: 0.76rem;
+  font-weight: 600;
+  word-break: break-word;
+}
+
+.tooltipRow {
+  margin: 0;
+  font-size: 0.76rem;
+  color: var(--ink-secondary);
+}
+
+.tooltipWeak {
+  margin: 0.25rem 0 0;
+  font-size: 0.74rem;
+  color: var(--warning-ink);
+}
+
+.empty {
+  color: var(--ink-muted);
+  font-style: italic;
+  margin: 0;
+}

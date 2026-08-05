@@ -4,11 +4,16 @@ from alembic import context
 from sqlalchemy import engine_from_config, pool
 
 from kda.features.concept_bank import models as concept_bank_models  # noqa: F401
+from kda.features.curriculum_authoring import models as curriculum_models  # noqa: F401
 
 # Autogenerate only sees tables whose modules have been imported. Each feature slice
 # registers its own below, which makes this file the composition root for the schema in the
 # same way api/ is for routers. A slice whose models are missing produces a silently empty
 # migration, so anything with tables belongs here.
+#
+# Worse than empty, in fact: a slice missing from this list looks *deleted* to autogenerate,
+# which then writes a migration dropping its tables. curriculum_authoring was missing here
+# until 2026-08-03 and the next autogenerate duly proposed dropping all four of its tables.
 from kda.features.knowledge_graph import models as knowledge_graph_models  # noqa: F401
 from kda.features.mastery import models as mastery_models  # noqa: F401
 from kda.platform.config import get_settings

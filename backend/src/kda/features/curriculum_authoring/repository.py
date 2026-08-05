@@ -56,16 +56,33 @@ class SqlAlchemyCurriculumRepository:
         self._session = session
 
     def store_candidate(self, candidate: CandidateGraph, display_names: dict[str, str]) -> None:
-        """Replace, not merge.
+        """Replace the candidate, not the sub-domain, and never the reviews.
 
         A re-import means the concept list or the proposals changed, and merging would leave
         edges from a previous run standing beside the new ones with nothing to say which was
-        which. Reviews are keyed by sub-domain and edge rather than by a candidate row, so a
-        verdict on an edge that survives the re-import survives with it.
+        which. So concepts and candidate edges are cleared and rewritten.
+
+        The sub-domain row is updated in place rather than deleted and recreated. It is the
+        parent of `curriculum_edge_review` under ON DELETE CASCADE, so deleting it takes every
+        expert verdict with it - the one thing here that cannot be regenerated, being an
+        afternoon of a lecturer's judgement and the evidence this phase exists to collect.
+
+        An earlier version did delete it. The test that should have caught that passed anyway,
+        because the throwaway test database was built from models that were missing the foreign
+        key the migration had already created; the test schema and the real schema disagreed,
+        and the test was checking the wrong one. Reconciling them surfaced it.
         """
         sub_domain = candidate.concepts.sub_domain
+
+        # Cleared explicitly rather than left to a cascade, so what a re-import removes is
+        # stated here rather than inferred from constraints in another file.
         self._session.execute(
-            delete(CurriculumSubDomainRow).where(CurriculumSubDomainRow.id == sub_domain)
+            delete(CurriculumCandidateEdgeRow).where(
+                CurriculumCandidateEdgeRow.sub_domain_id == sub_domain
+            )
+        )
+        self._session.execute(
+            delete(CurriculumConceptRow).where(CurriculumConceptRow.sub_domain_id == sub_domain)
         )
         self._session.flush()
 
@@ -75,7 +92,13 @@ class SqlAlchemyCurriculumRepository:
         # loading and cascade behaviour nothing needs. Without them a bare foreign key does
         # not make SQLAlchemy insert the parent first, and it will happily attempt the child
         # and fail on the constraint. Flushing between the levels states the order outright.
-        self._session.add(CurriculumSubDomainRow(id=sub_domain, source=candidate.concepts.source))
+        existing = self._session.get(CurriculumSubDomainRow, sub_domain)
+        if existing is None:
+            self._session.add(
+                CurriculumSubDomainRow(id=sub_domain, source=candidate.concepts.source)
+            )
+        else:
+            existing.source = candidate.concepts.source
         self._session.flush()
 
         self._session.add_all(

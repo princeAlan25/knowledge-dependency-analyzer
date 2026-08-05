@@ -21,7 +21,7 @@
 
 .subtitle {
   margin: 0.35rem 0 0;
-  color: var(--muted);
+  color: var(--ink-muted);
   font-size: 0.92rem;
   max-width: 52rem;
   line-height: 1.5;
@@ -39,7 +39,7 @@
   flex-direction: column;
   gap: 0.25rem;
   font-size: 0.85rem;
-  color: var(--muted);
+  color: var(--ink-muted);
 }
 
 .field input {
@@ -54,7 +54,7 @@
 }
 
 .field input:focus-visible {
-  outline: 2px solid #4a6fa5;
+  outline: 2px solid var(--accent);
   outline-offset: 1px;
 }
 
@@ -72,7 +72,7 @@
 .source {
   margin: 0;
   font-size: 0.83rem;
-  color: var(--muted);
+  color: var(--ink-muted);
   line-height: 1.5;
   padding: 0.6rem 0.8rem;
   background: var(--surface);
@@ -102,7 +102,7 @@
 .progress {
   margin: 0;
   font-size: 0.85rem;
-  color: var(--muted);
+  color: var(--ink-muted);
   display: flex;
   justify-content: space-between;
   gap: 1rem;
@@ -142,14 +142,14 @@
 .error {
   margin: 0;
   padding: 0.65rem 0.8rem;
-  border-left: 3px solid #a8443a;
-  background: #f9ecea;
+  border-left: 3px solid var(--critical);
+  background: var(--critical-soft);
   font-size: 0.92rem;
 }
 
 .empty {
   margin: 0;
-  color: var(--muted);
+  color: var(--ink-muted);
   font-size: 0.92rem;
   line-height: 1.55;
 }

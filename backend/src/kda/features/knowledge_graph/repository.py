@@ -1,4 +1,5 @@
 from collections.abc import Iterable
+from dataclasses import dataclass
 from typing import Protocol
 
 from sqlalchemy import delete, select
@@ -25,9 +26,26 @@ class KnowledgeGraphWriter(Protocol):
         """Persist these components and edges as the complete prerequisite structure."""
 
 
+@dataclass(frozen=True, slots=True)
+class ComponentMetadata:
+    """A component's own classification, as the dataset labels it.
+
+    Junyi tags each exercise with an area and a topic. Both are optional in the source and
+    stay optional here: a component the dataset never classified is reported as such rather
+    than being given a plausible-looking parent by whoever renders it.
+    """
+
+    component: KnowledgeComponentId
+    topic: str | None
+    area: str | None
+
+
 class KnowledgeGraphRepository(KnowledgeGraphWriter, Protocol):
     def load_graph(self) -> PrerequisiteGraph:
         """Rebuild the persisted structure, validated acyclic as any graph is."""
+
+    def load_metadata(self) -> tuple[ComponentMetadata, ...]:
+        """Each component's area and topic, for callers that group by them."""
 
     def component_count(self) -> int: ...
 
@@ -76,6 +94,17 @@ class SqlAlchemyKnowledgeGraphRepository:
             for row in self._session.execute(select(PrerequisiteEdgeRow)).scalars()
         ]
         return PrerequisiteGraph(components=components, edges=edges)
+
+    def load_metadata(self) -> tuple[ComponentMetadata, ...]:
+        rows = self._session.execute(select(KnowledgeComponentRow)).scalars()
+        return tuple(
+            ComponentMetadata(
+                component=KnowledgeComponentId(row.id),
+                topic=row.topic,
+                area=row.area,
+            )
+            for row in rows
+        )
 
     def component_count(self) -> int:
         return int(self._session.query(KnowledgeComponentRow).count())

@@ -1,7 +1,8 @@
 .card {
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: var(--radius);
   background: var(--surface);
+  box-shadow: var(--shadow);
   padding: 1.25rem 1.4rem 1.4rem;
   display: flex;
   flex-direction: column;
@@ -10,7 +11,7 @@
 
 .claim {
   margin: 0;
-  font-size: 1.15rem;
+  font-size: 1.12rem;
   line-height: 1.5;
   display: flex;
   flex-wrap: wrap;
@@ -19,8 +20,8 @@
 }
 
 .arrow {
-  color: var(--muted);
-  font-size: 0.9rem;
+  color: var(--ink-muted);
+  font-size: 0.88rem;
   font-weight: 400;
 }
 
@@ -30,9 +31,10 @@
   gap: 0.35rem 2rem;
   margin: 0;
   padding: 0.7rem 0.9rem;
-  background: var(--page);
-  border-radius: 5px;
-  font-size: 0.87rem;
+  background: var(--surface-sunken);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  font-size: 0.84rem;
 }
 
 .provenance div {
@@ -42,7 +44,7 @@
 }
 
 .provenance dt {
-  color: var(--muted);
+  color: var(--ink-muted);
 }
 
 .provenance dd {
@@ -60,8 +62,8 @@
   border: none;
   padding: 0;
   font: inherit;
-  font-size: 0.85rem;
-  color: #3f5f8a;
+  font-size: 0.83rem;
+  color: var(--accent);
   cursor: pointer;
   text-decoration: underline;
 }
@@ -69,11 +71,11 @@
 .raw {
   margin: 0;
   padding: 0.7rem 0.9rem;
-  background: var(--page);
+  background: var(--surface-sunken);
   border: 1px solid var(--line);
-  border-radius: 5px;
+  border-radius: var(--radius-sm);
   font-family: var(--mono);
-  font-size: 0.82rem;
+  font-size: 0.8rem;
   white-space: pre-wrap;
   word-break: break-word;
   max-height: 12rem;
@@ -88,12 +90,17 @@
 
 .choice {
   font: inherit;
-  font-size: 0.92rem;
+  font-size: 0.9rem;
   padding: 0.5rem 1.2rem;
-  border-radius: 5px;
-  border: 1.5px solid var(--line);
+  border-radius: var(--radius-sm);
+  border: 1.5px solid var(--line-strong);
   background: var(--surface);
+  color: var(--ink);
   cursor: pointer;
+}
+
+.choice:hover:not(:disabled) {
+  background: var(--surface-sunken);
 }
 
 .choice:disabled {
@@ -101,12 +108,7 @@
   cursor: not-allowed;
 }
 
-.choice:focus-visible {
-  outline: 2px solid #4a6fa5;
-  outline-offset: 1px;
-}
-
-/* Chosen state is a border and a fill, not colour alone, so it survives greyscale and
+/* Chosen state is a border weight and a fill, not colour alone, so it survives greyscale and
    colour vision deficiency. */
 .chosen {
   font-weight: 600;
@@ -114,35 +116,38 @@
 }
 
 .accept.chosen {
-  border-color: #3d7a56;
-  background: #dcece1;
+  border-color: var(--good);
+  background: var(--good-soft);
+  color: var(--good-ink);
 }
 
 .reverse.chosen {
-  border-color: #8a6d1f;
-  background: #fbf6e8;
+  border-color: var(--warning);
+  background: var(--warning-soft);
+  color: var(--warning-ink);
 }
 
 .reject.chosen {
-  border-color: #a8443a;
-  background: #f7e2df;
+  border-color: var(--critical);
+  background: var(--critical-soft);
+  color: var(--critical-ink);
 }
 
 .noteField {
   display: flex;
   flex-direction: column;
   gap: 0.3rem;
-  font-size: 0.85rem;
-  color: var(--muted);
+  font-size: 0.82rem;
+  color: var(--ink-muted);
 }
 
 .noteField textarea {
   font: inherit;
-  font-size: 0.9rem;
+  font-size: 0.88rem;
   color: var(--ink);
   padding: 0.5rem 0.6rem;
-  border: 1px solid var(--line);
-  border-radius: 4px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
   background: var(--surface);
   resize: vertical;
 }
