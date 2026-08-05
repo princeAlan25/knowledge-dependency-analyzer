@@ -24,63 +24,44 @@ export interface EdgeCardProps {
   readonly onNote: (note: string) => void;
 }
 
+/**
+ * The three answers, phrased as the question a teacher is actually being asked.
+ *
+ * "Accept / reverse / reject" is the system's vocabulary. A lecturer is being asked whether
+ * one thing has to be taught before another, so each button says what it means for teaching
+ * and carries its consequence underneath rather than in a tooltip nobody hovers.
+ */
 const CHOICES: { verdict: Verdict; label: string; hint: string }[] = [
-  { verdict: "accept", label: "Accept", hint: "The relation holds as proposed" },
-  { verdict: "reverse", label: "Reverse", hint: "It holds, but the other way round" },
-  { verdict: "reject", label: "Reject", hint: "No prerequisite relation, either way" },
+  { verdict: "accept", label: "Yes, that order", hint: "Correct as written" },
+  { verdict: "reverse", label: "No — other way round", hint: "Right pair, wrong direction" },
+  { verdict: "reject", label: "Neither needs the other", hint: "Not a prerequisite at all" },
 ];
+
+function confidenceWords(confidence: number): string {
+  if (confidence >= 0.9) return "very sure";
+  if (confidence >= 0.75) return "fairly sure";
+  if (confidence >= 0.6) return "unsure";
+  return "very unsure";
+}
 
 export function EdgeCard({ edge, nameOf, verdict, note, busy, onVerdict, onNote }: EdgeCardProps) {
   const [showRaw, setShowRaw] = useState(false);
 
   return (
     <article className={styles.card} aria-label="Proposed prerequisite relation">
+      <p className={styles.question}>Does a student need to learn</p>
       <p className={styles.claim}>
-        <strong>{nameOf(edge.prerequisiteId)}</strong>
-        <span className={styles.arrow} aria-label="is a prerequisite for">
-          must come before
-        </span>
-        <strong>{nameOf(edge.dependentId)}</strong>
+        <strong className={styles.concept}>{nameOf(edge.prerequisiteId)}</strong>
+        <span className={styles.arrow}>before they can learn</span>
+        <strong className={styles.concept}>{nameOf(edge.dependentId)}</strong>
+        <span className={styles.arrow}>?</span>
       </p>
 
-      <dl className={styles.provenance}>
-        <div>
-          <dt>Confidence</dt>
-          <dd className={styles.number}>{edge.confidence.toFixed(2)}</dd>
-        </div>
-        <div>
-          <dt>Model</dt>
-          <dd>
-            <code>{edge.provenance.model}</code>
-          </dd>
-        </div>
-        <div>
-          <dt>Prompt</dt>
-          <dd>
-            <code>{edge.provenance.promptVersion}</code>, temp{" "}
-            {edge.provenance.temperature.toFixed(1)}
-          </dd>
-        </div>
-      </dl>
-
-      <button
-        type="button"
-        className={styles.rawToggle}
-        onClick={() => {
-          setShowRaw((shown) => !shown);
-        }}
-        aria-expanded={showRaw}
-      >
-        {showRaw ? "Hide" : "Show"} what the model actually returned
-      </button>
-      {showRaw ? <pre className={styles.raw}>{edge.provenance.rawResponse}</pre> : null}
-
-      <div className={styles.choices} role="group" aria-label="Your verdict">
+      <div className={styles.choices} role="group" aria-label="Your answer">
         {CHOICES.map((choice) => (
           <button
             key={choice.verdict}
             type="button"
-            title={choice.hint}
             disabled={busy}
             aria-pressed={verdict === choice.verdict}
             className={cx(
@@ -92,17 +73,60 @@ export function EdgeCard({ edge, nameOf, verdict, note, busy, onVerdict, onNote 
               onVerdict(choice.verdict);
             }}
           >
-            {choice.label}
+            <span className={styles.choiceLabel}>{choice.label}</span>
+            <span className={styles.choiceHint}>{choice.hint}</span>
           </button>
         ))}
       </div>
 
+      <details className={styles.provenanceBlock}>
+        <summary className={styles.provenanceSummary}>
+          Where this suggestion came from — the computer was{" "}
+          <strong>{confidenceWords(edge.confidence)}</strong>
+        </summary>
+        <dl className={styles.provenance}>
+          <div>
+            <dt>How sure it was</dt>
+            <dd className={styles.number}>
+              {(edge.confidence * 100).toFixed(0)}% — {confidenceWords(edge.confidence)}
+            </dd>
+          </div>
+          <div>
+            <dt>Which model</dt>
+            <dd>
+              <code>{edge.provenance.model}</code>
+            </dd>
+          </div>
+          <div>
+            <dt>Question version</dt>
+            <dd>
+              <code>{edge.provenance.promptVersion}</code>
+            </dd>
+          </div>
+        </dl>
+        <button
+          type="button"
+          className={styles.rawToggle}
+          onClick={() => {
+            setShowRaw((shown) => !shown);
+          }}
+          aria-expanded={showRaw}
+        >
+          {showRaw ? "Hide" : "Show"} its exact words
+        </button>
+        {showRaw ? <pre className={styles.raw}>{edge.provenance.rawResponse}</pre> : null}
+        <p className={styles.disclaimer}>
+          This is a computer&rsquo;s suggestion, not a fact. Your answer is what counts, and
+          how confident it was should not sway you.
+        </p>
+      </details>
+
       <label className={styles.noteField}>
-        <span>Note (optional)</span>
+        <span>Anything you want to add? (optional)</span>
         <textarea
           value={note}
           rows={2}
-          placeholder="Why, in your own words. Recorded with your verdict."
+          placeholder="In your own words — saved with your answer."
           onChange={(event) => {
             onNote(event.target.value);
           }}

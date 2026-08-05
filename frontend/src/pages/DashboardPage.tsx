@@ -210,14 +210,17 @@ export function DashboardPage() {
 
       {trace !== null && graph !== null ? (
         <>
-          <div className={styles.split}>
-            <Card title="Diagnosis" subtitle={`Learner ${trace.studentId}`}>
+          <div className={styles.stack}>
+            <Card
+              title="What to teach next"
+              subtitle={`Learner ${trace.studentId} · ${trace.failedComponentId.replace(/_/g, " ")}`}
+            >
               <GapReport trace={trace} />
             </Card>
 
             <Card
-              title="Mastery along the walk"
-              subtitle="Each visited component, in the order the walk reached it"
+              title="How confident the system was at each step"
+              subtitle="Left to right is the order it checked them. Anything above the dotted line counts as learned."
               action={
                 trace.gapIsWeak ? (
                   <Badge tone="warning">gap rests on weak evidence</Badge>

@@ -9,14 +9,26 @@
   gap: 1rem;
 }
 
+.question {
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--ink-muted);
+}
+
 .claim {
   margin: 0;
-  font-size: 1.12rem;
-  line-height: 1.5;
+  font-size: 1.15rem;
+  line-height: 1.6;
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
   gap: 0.5rem;
+}
+
+.concept {
+  font-weight: 600;
+  color: var(--ink);
+  overflow-wrap: anywhere;
 }
 
 .arrow {
@@ -25,16 +37,36 @@
   font-weight: 400;
 }
 
+/* Provenance is collapsed by default. It has to be available - a verdict means nothing
+   without knowing what the expert was shown - but open by default it invites anchoring on
+   the machine's confidence before forming a judgement, which is the bias this study can
+   least afford. */
+.provenanceBlock {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface-sunken);
+  padding: 0.6rem 0.8rem;
+}
+
+.provenanceSummary {
+  cursor: pointer;
+  font-size: 0.82rem;
+  color: var(--ink-secondary);
+}
+
 .provenance {
   display: flex;
   flex-wrap: wrap;
   gap: 0.35rem 2rem;
-  margin: 0;
-  padding: 0.7rem 0.9rem;
-  background: var(--surface-sunken);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
+  margin: 0.7rem 0 0;
   font-size: 0.84rem;
+}
+
+.disclaimer {
+  margin: 0.7rem 0 0;
+  font-size: 0.78rem;
+  color: var(--ink-muted);
+  line-height: 1.5;
 }
 
 .provenance div {
@@ -83,20 +115,35 @@
 }
 
 .choices {
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
   gap: 0.6rem;
-  flex-wrap: wrap;
 }
 
 .choice {
   font: inherit;
-  font-size: 0.9rem;
-  padding: 0.5rem 1.2rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  padding: 0.7rem 0.9rem;
   border-radius: var(--radius-sm);
   border: 1.5px solid var(--line-strong);
   background: var(--surface);
   color: var(--ink);
   cursor: pointer;
+  text-align: left;
+}
+
+.choiceLabel {
+  font-size: 0.92rem;
+  font-weight: 500;
+}
+
+/* The consequence sits under the label rather than in a tooltip, because a tooltip is
+   invisible to anyone who does not already suspect there is something to find. */
+.choiceHint {
+  font-size: 0.76rem;
+  color: var(--ink-muted);
 }
 
 .choice:hover:not(:disabled) {

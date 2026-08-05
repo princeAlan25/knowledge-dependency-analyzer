@@ -26,10 +26,19 @@ export interface PosteriorChartProps {
   readonly gapComponentId: string | null;
 }
 
-const WIDTH = 760;
-const HEIGHT = 260;
-const PAD = { top: 18, right: 28, bottom: 34, left: 44 };
+// A wide, shallow aspect now that the chart has the full column. The viewBox scales to the
+// container, so this is a shape rather than a size: proportions that keep twenty points from
+// crowding without the plot becoming a tall band of empty space.
+const WIDTH = 1120;
+const HEIGHT = 300;
+const PAD = { top: 22, right: 132, bottom: 42, left: 52 };
 const TICKS = [0, 0.25, 0.5, 0.75, 1];
+
+/** Concept names run long; the chart labels one of them and must not run off the plot. */
+function shorten(id: string): string {
+  const words = id.replace(/_/g, " ");
+  return words.length > 26 ? `${words.slice(0, 25)}…` : words;
+}
 
 export function PosteriorChart({ steps, threshold, gapComponentId }: PosteriorChartProps) {
   const clipId = useId();
@@ -91,7 +100,7 @@ export function PosteriorChart({ steps, threshold, gapComponentId }: PosteriorCh
                 className={styles.grid}
               />
               <text x={PAD.left - 10} y={y + 4} className={styles.tick} textAnchor="end">
-                {tick.toFixed(2)}
+                {(tick * 100).toFixed(0)}%
               </text>
             </g>
           );
@@ -113,8 +122,13 @@ export function PosteriorChart({ steps, threshold, gapComponentId }: PosteriorCh
           y2={thresholdY}
           className={styles.threshold}
         />
-        <text x={WIDTH - PAD.right} y={thresholdY - 7} className={styles.thresholdLabel} textAnchor="end">
-          mastery threshold {threshold.toFixed(2)}
+        {/* Labelled in the right margin rather than over the plot, so it never collides with
+            the line, and in words rather than only a number. */}
+        <text x={WIDTH - PAD.right + 10} y={thresholdY - 4} className={styles.thresholdLabel}>
+          counts as learned
+        </text>
+        <text x={WIDTH - PAD.right + 10} y={thresholdY + 12} className={styles.thresholdSub}>
+          above {(threshold * 100).toFixed(0)}%
         </text>
 
         <path d={path} className={styles.line} clipPath={`url(#${clipId})`} />
@@ -156,6 +170,8 @@ export function PosteriorChart({ steps, threshold, gapComponentId }: PosteriorCh
           />
         ) : null}
 
+        {/* The one direct label the chart carries. Named rather than "gap", because the
+            concept is the answer and a reader should not have to cross-reference. */}
         {gapComponentId !== null
           ? points
               .filter((p) => p.step.componentId === gapComponentId)
@@ -163,30 +179,25 @@ export function PosteriorChart({ steps, threshold, gapComponentId }: PosteriorCh
                 <text
                   key="gap-label"
                   x={p.x}
-                  y={p.y - 14}
+                  y={p.y - 16}
                   className={styles.gapLabel}
-                  textAnchor={p.x > WIDTH / 2 ? "end" : "start"}
+                  textAnchor={p.x > WIDTH - PAD.right - 180 ? "end" : "start"}
                 >
-                  gap
+                  teach this: {shorten(gapComponentId)}
                 </text>
               ))
           : null}
 
-        <text
-          x={PAD.left}
-          y={HEIGHT - 8}
-          className={styles.axisLabel}
-          textAnchor="start"
-        >
-          first visited
+        <text x={PAD.left} y={HEIGHT - 10} className={styles.axisLabel} textAnchor="start">
+          checked first
         </text>
         <text
           x={WIDTH - PAD.right}
-          y={HEIGHT - 8}
+          y={HEIGHT - 10}
           className={styles.axisLabel}
           textAnchor="end"
         >
-          walk order &rarr; deepest
+          checked last, furthest back
         </text>
       </svg>
 

@@ -66,22 +66,30 @@
   display: flex;
   flex-direction: column;
   gap: 0.3rem;
-  max-height: 26rem;
+  max-height: 30rem;
   overflow-y: auto;
   min-width: 0;
 }
 
-/* Each step stacks its name above its facts, so a long identifier wraps instead of pushing
-   the verdict out of the column. */
+/* At full width each step is one row: the name takes the space it needs and the facts sit
+   together at the right, where they can be scanned down the column. Below that width the
+   grid collapses and the facts wrap under the name rather than being squeezed. */
 .step {
-  display: flex;
-  flex-direction: column;
-  gap: 0.3rem;
-  padding: 0.5rem 0.6rem;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 0.3rem 1rem;
+  padding: 0.55rem 0.75rem;
   border: 1px solid var(--line);
   border-radius: var(--radius-sm);
   background: var(--surface);
   min-width: 0;
+}
+
+@media (max-width: 640px) {
+  .step {
+    grid-template-columns: 1fr;
+  }
 }
 
 .stepGap {
@@ -100,16 +108,18 @@
 .stepFacts {
   display: flex;
   align-items: center;
-  gap: 0.4rem;
+  gap: 0.45rem;
   flex-wrap: wrap;
+  justify-content: flex-end;
 }
 
 .confidence {
   font-family: var(--mono);
-  font-size: 0.78rem;
+  font-size: 0.82rem;
   font-weight: 600;
   color: var(--ink-secondary);
-  min-width: 2.6rem;
+  min-width: 2.8rem;
+  text-align: right;
 }
 
 .evidence {
