@@ -1,0 +1,157 @@
+.tree {
+  display: flex;
+  flex-direction: column;
+  gap: 1.4rem;
+}
+
+.area {
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+}
+
+.areaHeader,
+.topicHeader {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.areaHeader {
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 0.4rem;
+}
+
+.areaName {
+  margin: 0;
+  font-size: 0.9rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  text-transform: capitalize;
+}
+
+.topic {
+  padding-left: 0.9rem;
+  border-left: 2px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.topicName {
+  margin: 0;
+  font-size: 0.83rem;
+  font-weight: 600;
+  color: var(--ink-secondary);
+  text-transform: capitalize;
+}
+
+.count {
+  font-size: 0.76rem;
+  color: var(--ink-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.components {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.component {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  overflow: hidden;
+}
+
+.componentHeader {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.45rem 0.6rem;
+  background: none;
+  border: none;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  color: var(--ink);
+}
+
+.componentHeader:hover {
+  background: var(--surface-sunken);
+}
+
+.chevron {
+  color: var(--ink-muted);
+  font-size: 0.7rem;
+  width: 0.8rem;
+  flex: none;
+}
+
+.componentName {
+  font-size: 0.8rem;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.componentMeta {
+  font-size: 0.75rem;
+  color: var(--ink-muted);
+  white-space: nowrap;
+}
+
+.assessments {
+  list-style: none;
+  margin: 0;
+  padding: 0.2rem 0.6rem 0.55rem 2rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  border-top: 1px solid var(--line);
+  background: var(--surface-sunken);
+}
+
+.assessments li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.3rem 0.9rem;
+  font-size: 0.78rem;
+  padding-top: 0.3rem;
+}
+
+.stamp {
+  color: var(--ink-muted);
+  font-variant-numeric: tabular-nums;
+  min-width: 11rem;
+}
+
+.movement {
+  font-family: var(--mono);
+  color: var(--ink-secondary);
+}
+
+.direction {
+  font-family: var(--sans);
+  color: var(--ink-muted);
+}
+
+.detail {
+  color: var(--ink-muted);
+}
+
+.empty {
+  margin: 0;
+  color: var(--ink-muted);
+  line-height: 1.6;
+}

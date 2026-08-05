@@ -10,8 +10,11 @@
 
 import type {
   Agreement,
+  Assessment,
   Candidate,
+  ComponentHistory,
   EvidenceSource,
+  LearnerJourney,
   MasteryState,
   PrerequisiteEdge,
   PrerequisiteGraph,
@@ -293,6 +296,86 @@ export async function fetchGraph(): Promise<PrerequisiteGraph> {
 
 export async function fetchStudentMastery(studentId: string): Promise<StudentMastery> {
   return toStudentMastery(await request(`/students/${encodeURIComponent(studentId)}/mastery`));
+}
+
+function toAssessment(value: unknown, path: string): Assessment {
+  const entry = asRecord(value, path);
+  return {
+    prior: asNumber(entry.prior, `${path}.prior`),
+    posterior: asNumber(entry.posterior, `${path}.posterior`),
+    mastered: asBoolean(entry.mastered, `${path}.mastered`),
+    probesServed: asNumber(entry.probes_served, `${path}.probes_served`),
+    evidence: asOneOf(entry.evidence, EVIDENCE_SOURCES, `${path}.evidence`),
+    sessionId: asString(entry.session_id, `${path}.session_id`),
+    observedAt: asString(entry.observed_at, `${path}.observed_at`),
+  };
+}
+
+function toComponentHistory(value: unknown, path: string): ComponentHistory {
+  const entry = asRecord(value, path);
+  return {
+    componentId: asString(entry.component_id, `${path}.component_id`),
+    mastered: asBoolean(entry.mastered, `${path}.mastered`),
+    sessions: asNumber(entry.sessions, `${path}.sessions`),
+    totalProbes: asNumber(entry.total_probes, `${path}.total_probes`),
+    firstSeen: asString(entry.first_seen, `${path}.first_seen`),
+    assessments: asArray(entry.assessments, `${path}.assessments`).map((item, index) =>
+      toAssessment(item, `${path}.assessments[${index.toString()}]`),
+    ),
+  };
+}
+
+export function toJourney(value: unknown): LearnerJourney {
+  const body = asRecord(value, "journey");
+  return {
+    studentId: asString(body.student_id, "journey.student_id"),
+    componentsAssessed: asNumber(body.components_assessed, "journey.components_assessed"),
+    componentsMastered: asNumber(body.components_mastered, "journey.components_mastered"),
+    totalProbes: asNumber(body.total_probes, "journey.total_probes"),
+    firstSeen: asNullableString(body.first_seen, "journey.first_seen"),
+    lastSeen: asNullableString(body.last_seen, "journey.last_seen"),
+    bankedComponents: asNumber(body.banked_components, "journey.banked_components"),
+    areas: asArray(body.areas, "journey.areas").map((area, index) => {
+      const path = `journey.areas[${index.toString()}]`;
+      const entry = asRecord(area, path);
+      return {
+        area: asString(entry.area, `${path}.area`),
+        assessed: asNumber(entry.assessed, `${path}.assessed`),
+        mastered: asNumber(entry.mastered, `${path}.mastered`),
+        topics: asArray(entry.topics, `${path}.topics`).map((topic, topicIndex) => {
+          const topicPath = `${path}.topics[${topicIndex.toString()}]`;
+          const found = asRecord(topic, topicPath);
+          return {
+            topic: asString(found.topic, `${topicPath}.topic`),
+            assessed: asNumber(found.assessed, `${topicPath}.assessed`),
+            mastered: asNumber(found.mastered, `${topicPath}.mastered`),
+            components: asArray(found.components, `${topicPath}.components`).map(
+              (component, componentIndex) =>
+                toComponentHistory(
+                  component,
+                  `${topicPath}.components[${componentIndex.toString()}]`,
+                ),
+            ),
+          };
+        }),
+      };
+    }),
+    sessions: asArray(body.sessions, "journey.sessions").map((session, index) => {
+      const path = `journey.sessions[${index.toString()}]`;
+      const entry = asRecord(session, path);
+      return {
+        sessionId: asString(entry.session_id, `${path}.session_id`),
+        startedAt: asString(entry.started_at, `${path}.started_at`),
+        components: asNumber(entry.components, `${path}.components`),
+        probesServed: asNumber(entry.probes_served, `${path}.probes_served`),
+        mastered: asNumber(entry.mastered, `${path}.mastered`),
+      };
+    }),
+  };
+}
+
+export async function fetchJourney(studentId: string): Promise<LearnerJourney> {
+  return toJourney(await request(`/students/${encodeURIComponent(studentId)}/journey`));
 }
 
 export async function createTrace(studentId: string, failedComponentId: string): Promise<Trace> {

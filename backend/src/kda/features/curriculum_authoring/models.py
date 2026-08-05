@@ -19,6 +19,7 @@ from sqlalchemy import (
     Float,
     ForeignKey,
     ForeignKeyConstraint,
+    Index,
     String,
     Text,
     func,
@@ -63,6 +64,8 @@ class CurriculumCandidateEdgeRow(Base):
     __table_args__ = (
         CheckConstraint("confidence BETWEEN 0 AND 1", name="ck_candidate_confidence"),
         CheckConstraint("prerequisite_id <> dependent_id", name="ck_candidate_not_self"),
+        # The review screen reads kept and removed edges separately on every load.
+        Index("ix_candidate_edge_kept", "sub_domain_id", "kept"),
         ForeignKeyConstraint(
             ["sub_domain_id", "prerequisite_id"],
             ["curriculum_concept.sub_domain_id", "curriculum_concept.concept_id"],
@@ -108,7 +111,9 @@ class CurriculumEdgeReviewRow(Base):
         CheckConstraint("verdict IN ('accept', 'reject', 'reverse')", name="ck_review_verdict"),
     )
 
-    sub_domain_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    sub_domain_id: Mapped[str] = mapped_column(
+        ForeignKey("curriculum_sub_domain.id", ondelete="CASCADE"), primary_key=True
+    )
     reviewer: Mapped[str] = mapped_column(String(64), primary_key=True)
     prerequisite_id: Mapped[str] = mapped_column(String(128), primary_key=True)
     dependent_id: Mapped[str] = mapped_column(String(128), primary_key=True)

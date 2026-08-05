@@ -15,12 +15,18 @@ import { useEffect, useState } from "react";
 import { AppShell, type NavGroup } from "@app/AppShell";
 import { CurriculumReviewPage } from "@pages/CurriculumReviewPage";
 import { DashboardPage } from "@pages/DashboardPage";
+import { LearnerPage } from "@pages/LearnerPage";
 
 const ROUTES = {
   "#/": {
     title: "Diagnosis",
     subtitle: "Trace a learner's failure back to the earliest prerequisite they have not mastered",
     element: <DashboardPage />,
+  },
+  "#/learner": {
+    title: "Learner profile",
+    subtitle: "Everything observed about one learner, in the order it happened",
+    element: <LearnerPage />,
   },
   "#/review": {
     title: "Curriculum review",
@@ -34,7 +40,10 @@ type Route = keyof typeof ROUTES;
 const NAV: readonly NavGroup[] = [
   {
     heading: "Diagnose",
-    items: [{ route: "/", label: "Diagnosis", glyph: "◎" }],
+    items: [
+      { route: "/", label: "Diagnosis", glyph: "◎" },
+      { route: "/learner", label: "Learner profile", glyph: "◍" },
+    ],
   },
   {
     heading: "Curriculum",

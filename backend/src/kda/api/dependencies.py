@@ -16,7 +16,13 @@ from kda.features.concept_bank import (
     SqlAlchemyConceptBankRepository,
     seed_priors,
 )
-from kda.features.concept_bank.router import BankReader
+from kda.features.concept_bank.journey import (
+    UNCLASSIFIED,
+    ComponentPlacement,
+    LearnerJourney,
+    build_journey,
+)
+from kda.features.concept_bank.router import BankReader, JourneyReader
 from kda.features.curriculum_authoring.repository import (
     CurriculumRepository,
     SqlAlchemyCurriculumRepository,
@@ -54,6 +60,36 @@ def _read_bank(student_id: str) -> Mapping[KnowledgeComponentId, ConceptBankEntr
 
 def get_bank_reader() -> BankReader:
     return _read_bank
+
+
+@lru_cache(maxsize=1)
+def _placement() -> dict[KnowledgeComponentId, ComponentPlacement]:
+    """Where each component sits in the dataset's own classification.
+
+    Cached with the graph and the parameters: this is ingested metadata that changes only when
+    ingestion runs again, unlike the learner's own history.
+    """
+    with session_scope() as session:
+        metadata = SqlAlchemyKnowledgeGraphRepository(session).load_metadata()
+    return {
+        entry.component: ComponentPlacement(
+            area=entry.area or UNCLASSIFIED,
+            topic=entry.topic or UNCLASSIFIED,
+        )
+        for entry in metadata
+    }
+
+
+def _read_journey(student_id: str) -> tuple[LearnerJourney, int]:
+    with session_scope() as session:
+        repository = SqlAlchemyConceptBankRepository(session)
+        assessments = repository.assessments_for(student_id)
+        banked = len(repository.for_student(student_id))
+    return build_journey(student_id, assessments, _placement()), banked
+
+
+def get_journey_reader() -> JourneyReader:
+    return _read_journey
 
 
 def get_curriculum_repository() -> Iterator[CurriculumRepository]:

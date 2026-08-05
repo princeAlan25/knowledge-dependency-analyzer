@@ -7,7 +7,8 @@ from sqlalchemy.orm import Session
 from kda.domain import KnowledgeComponentId, Probability
 from kda.features.backward_tracing import Evidence
 from kda.features.concept_bank.bank import ConceptBankEntry
-from kda.features.concept_bank.models import ConceptBankEntryRow
+from kda.features.concept_bank.journey import Assessment
+from kda.features.concept_bank.models import ConceptBankEntryRow, LearnerAssessmentRow
 
 
 class SqlAlchemyConceptBankRepository:
@@ -56,6 +57,64 @@ class SqlAlchemyConceptBankRepository:
             )
         )
         self._session.flush()
+
+    def record_assessments(
+        self,
+        student_id: str,
+        session_id: str,
+        assessments: Iterable[Assessment],
+    ) -> int:
+        """Append this session's observations. Never updates, never deletes.
+
+        Written alongside `upsert_all` rather than instead of it. The entry table answers
+        where a learner stands and wants one row per component; this answers how they got
+        there and wants one row per observation. Writing only the first would lose the
+        history; writing only the second would make seeding priors a scan of everything the
+        learner has ever done.
+        """
+        rows = [
+            LearnerAssessmentRow(
+                student_id=student_id,
+                component_id=assessment.component,
+                prior=assessment.prior.value,
+                posterior=assessment.posterior.value,
+                mastered=assessment.mastered,
+                probes_served=assessment.probes_served,
+                evidence=assessment.evidence.value,
+                session_id=session_id,
+                observed_at=assessment.observed_at,
+            )
+            for assessment in assessments
+        ]
+        if not rows:
+            return 0
+        self._session.add_all(rows)
+        self._session.flush()
+        return len(rows)
+
+    def assessments_for(self, student_id: str) -> tuple[Assessment, ...]:
+        rows = (
+            self._session.execute(
+                select(LearnerAssessmentRow)
+                .where(LearnerAssessmentRow.student_id == student_id)
+                .order_by(LearnerAssessmentRow.observed_at, LearnerAssessmentRow.id)
+            )
+            .scalars()
+            .all()
+        )
+        return tuple(
+            Assessment(
+                component=KnowledgeComponentId(row.component_id),
+                prior=Probability(row.prior),
+                posterior=Probability(row.posterior),
+                mastered=row.mastered,
+                probes_served=row.probes_served,
+                evidence=Evidence(row.evidence),
+                session_id=row.session_id,
+                observed_at=row.observed_at,
+            )
+            for row in rows
+        )
 
     def for_student(self, student_id: str) -> dict[KnowledgeComponentId, ConceptBankEntry]:
         rows = (

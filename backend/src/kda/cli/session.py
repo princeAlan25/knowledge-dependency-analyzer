@@ -20,6 +20,7 @@ of the moment.
 import argparse
 import sys
 from collections.abc import Mapping
+from uuid import uuid4
 
 import structlog
 
@@ -31,6 +32,7 @@ from kda.features.concept_bank.bank import (
     probes_already_served,
     seed_priors,
 )
+from kda.features.concept_bank.journey import observations_from_session
 from kda.features.concept_bank.repository import SqlAlchemyConceptBankRepository
 from kda.features.diagnostics.probes import ReplayProbeSource
 from kda.features.diagnostics.session import (
@@ -122,9 +124,17 @@ def main(argv: list[str] | None = None) -> int:
     ).trace(student, failed)
 
     entries = entries_from_session(student, provider.record.assessments, threshold)
+    observations = observations_from_session(provider.record.assessments, threshold)
+    session_id = uuid4().hex
+
     if not arguments.dry_run:
         with session_scope() as session:
-            SqlAlchemyConceptBankRepository(session).upsert_all(entries)
+            repository = SqlAlchemyConceptBankRepository(session)
+            # Both, together. The entry says where the learner now stands and seeds their next
+            # prior; the observations say how they got there. One without the other loses
+            # either the history or the ability to seed.
+            repository.upsert_all(entries)
+            repository.record_assessments(student, session_id, observations)
 
     sys.stdout.write(f"\n{_banked_before(banked)}\n\n")
     sys.stdout.write(f"{result.explain()}\n\n")
