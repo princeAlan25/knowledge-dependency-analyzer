@@ -34,6 +34,12 @@ export const GLOSSARY = {
   session: "One sitting, in which the learner was asked about one or more concepts.",
   area: "The broadest grouping the source dataset gives a concept.",
   topic: "The grouping within an area, as the source dataset labels it.",
+  coverage:
+    "The share of possible concept pairs the model actually gave a readable answer for. Below 100% means some pairs are still unanswered — they were skipped rather than guessed, so any figure describes what was asked, not the whole topic.",
+  agreement:
+    "How often the teacher accepted what the model suggested. With one teacher this is the whole result; it says nothing about whether two teachers would agree with each other.",
+  kappa:
+    "Agreement between two teachers, corrected for how often they would have agreed by chance. High raw agreement with low kappa means they both said the same thing to nearly everything, which confirms little.",
 } as const;
 
 export type Term = keyof typeof GLOSSARY;

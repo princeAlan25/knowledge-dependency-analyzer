@@ -1,0 +1,164 @@
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 1.1rem;
+}
+
+.split {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1.1rem;
+  align-items: start;
+}
+
+@media (max-width: 900px) {
+  .split {
+    grid-template-columns: 1fr;
+  }
+}
+
+.prose {
+  margin: 0;
+  color: var(--ink-secondary);
+  line-height: 1.6;
+  max-width: 46rem;
+}
+
+.note {
+  margin: 0.9rem 0 0;
+  font-size: 0.8rem;
+  color: var(--ink-muted);
+  line-height: 1.55;
+}
+
+.note a {
+  color: var(--accent);
+}
+
+/* One bar per confidence band. A single hue: these are ordered buckets of one measure, not
+   separate series, so colouring them differently would encode nothing. */
+.bands {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.band {
+  display: grid;
+  grid-template-columns: 6rem 1fr 2.5rem;
+  align-items: center;
+  gap: 0.7rem;
+}
+
+.bandLabel {
+  font-size: 0.82rem;
+  color: var(--ink-secondary);
+}
+
+.bandTrack {
+  height: 14px;
+  background: var(--surface-sunken);
+  border-radius: 3px;
+  overflow: hidden;
+}
+
+.bandFill {
+  display: block;
+  height: 100%;
+  background: var(--series-1);
+  border-radius: 0 3px 3px 0;
+}
+
+.bandCount {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--ink-secondary);
+  text-align: right;
+}
+
+.models {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.models li {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  font-size: 0.82rem;
+  padding-bottom: 0.4rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.models li:last-child {
+  border-bottom: none;
+}
+
+.modelCount {
+  font-weight: 600;
+  color: var(--ink-secondary);
+  flex: none;
+}
+
+.removed {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+}
+
+.removed li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.8rem;
+  padding-bottom: 0.7rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.removed li:last-child {
+  border-bottom: none;
+  padding-bottom: 0;
+}
+
+.removedPair {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.4rem;
+  font-size: 0.86rem;
+}
+
+.arrow {
+  color: var(--ink-muted);
+  font-size: 0.78rem;
+}
+
+.removedDetail {
+  font-size: 0.78rem;
+  color: var(--ink-muted);
+  flex-basis: 100%;
+}
+
+.command {
+  margin: 1rem 0 0;
+  padding: 0.85rem 1rem;
+  background: var(--surface-sunken);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  font-family: var(--mono);
+  font-size: 0.78rem;
+  line-height: 1.6;
+  overflow-x: auto;
+  white-space: pre;
+}
