@@ -13,6 +13,7 @@
 import { useEffect, useState } from "react";
 
 import { AppShell, type NavGroup } from "@app/AppShell";
+import { CurriculumPage } from "@pages/CurriculumPage";
 import { CurriculumReviewPage } from "@pages/CurriculumReviewPage";
 import { DashboardPage } from "@pages/DashboardPage";
 import { LearnerPage } from "@pages/LearnerPage";
@@ -28,9 +29,14 @@ const ROUTES = {
     subtitle: "Everything observed about one learner, in the order it happened",
     element: <LearnerPage />,
   },
+  "#/curriculum": {
+    title: "Curriculum from a language model",
+    subtitle: "What the model suggested for this part of the syllabus, and how sure it was",
+    element: <CurriculumPage />,
+  },
   "#/review": {
-    title: "Curriculum review",
-    subtitle: "Judge the prerequisite relations a language model proposed",
+    title: "Check the suggestions",
+    subtitle: "Decide, one at a time, whether each suggested order is right",
     element: <CurriculumReviewPage />,
   },
 } as const;
@@ -47,7 +53,10 @@ const NAV: readonly NavGroup[] = [
   },
   {
     heading: "Curriculum",
-    items: [{ route: "/review", label: "Curriculum review", glyph: "◈" }],
+    items: [
+      { route: "/curriculum", label: "Model's suggestions", glyph: "◈" },
+      { route: "/review", label: "Check the suggestions", glyph: "✓" },
+    ],
   },
 ];
 
