@@ -35,7 +35,7 @@ describe("AgreementPanel", () => {
     render(<AgreementPanel agreement={agreement()} />);
 
     expect(screen.getByText("66.7%")).toBeInTheDocument();
-    expect(screen.getByText("4 of 6")).toBeInTheDocument();
+    expect(screen.getByText("4 of the 6 you answered")).toBeInTheDocument();
   });
 
   it("shows coverage, so a partial review is not read as a whole one", () => {
@@ -46,11 +46,11 @@ describe("AgreementPanel", () => {
   it("reports wrong-direction separately from rejection", () => {
     render(<AgreementPanel agreement={agreement()} />);
 
-    expect(screen.getByText(/Wrong direction/i)).toBeInTheDocument();
-    expect(screen.getByText("1 reversed")).toBeInTheDocument();
+    expect(screen.getByText(/wrong way round/i)).toBeInTheDocument();
+    expect(screen.getByText("1 you reversed")).toBeInTheDocument();
   });
 
-  it("explains why inter-rater agreement is absent rather than showing zero", () => {
+  it("explains why teacher-against-teacher is absent rather than showing zero", () => {
     render(
       <AgreementPanel
         agreement={agreement({ interRaterNote: "Not computed: one reviewer only." })}
@@ -58,7 +58,7 @@ describe("AgreementPanel", () => {
     );
 
     expect(screen.getByText(/one reviewer only/i)).toBeInTheDocument();
-    expect(screen.queryByText(/kappa/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/lucky guesses/i)).not.toBeInTheDocument();
   });
 
   it("shows raw agreement beside kappa, because kappa is a correction to it", () => {
@@ -80,6 +80,41 @@ describe("AgreementPanel", () => {
     );
 
     expect(screen.getByText("83.3%")).toBeInTheDocument();
-    expect(screen.getByText("0.600")).toBeInTheDocument();
+    expect(screen.getByText("0.60")).toBeInTheDocument();
+  });
+
+  it("reads kappa in words, since the bare number means nothing to most readers", () => {
+    render(
+      <AgreementPanel
+        agreement={agreement({
+          interRater: [
+            {
+              first: "a",
+              second: "b",
+              compared: 10,
+              agreed: 9,
+              rawAgreement: 0.9,
+              kappa: 0.62,
+            },
+          ],
+        })}
+      />,
+    );
+
+    expect(screen.getByText("substantial")).toBeInTheDocument();
+  });
+
+  it("calls out a kappa at or below zero rather than dressing it up", () => {
+    render(
+      <AgreementPanel
+        agreement={agreement({
+          interRater: [
+            { first: "a", second: "b", compared: 10, agreed: 5, rawAgreement: 0.5, kappa: 0 },
+          ],
+        })}
+      />,
+    );
+
+    expect(screen.getByText("no better than chance")).toBeInTheDocument();
   });
 });

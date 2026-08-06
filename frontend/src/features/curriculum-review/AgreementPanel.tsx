@@ -12,6 +12,7 @@
  */
 
 import type { Agreement } from "@shared/api/contracts";
+import { Explain } from "@shared/ui/Explain";
 
 import styles from "./AgreementPanel.module.css";
 
@@ -23,6 +24,22 @@ function percent(value: number): string {
   return `${(value * 100).toFixed(1)}%`;
 }
 
+/**
+ * Landis and Koch's conventional bands, in words.
+ *
+ * A bare kappa means nothing to a reader who has not met one, and the number alone invites
+ * treating 0.4 and 0.8 as similar. The words are the standard reading, not an interpretation
+ * invented here.
+ */
+function kappaWords(kappa: number): string {
+  if (kappa >= 0.81) return "almost perfect";
+  if (kappa >= 0.61) return "substantial";
+  if (kappa >= 0.41) return "moderate";
+  if (kappa >= 0.21) return "fair";
+  if (kappa > 0) return "slight";
+  return "no better than chance";
+}
+
 export function AgreementPanel({ agreement }: AgreementPanelProps) {
   if (agreement === null) {
     return <p className={styles.pending}>Agreement appears once something has been reviewed.</p>;
@@ -30,41 +47,41 @@ export function AgreementPanel({ agreement }: AgreementPanelProps) {
 
   return (
     <div className={styles.panel}>
-      <section aria-label="Model-expert agreement">
-        <h3 className={styles.heading}>Model against expert</h3>
+      <section aria-label="How often the teacher agreed with the computer">
+        <h3 className={styles.heading}>You against the computer</h3>
         {agreement.modelExpert.length === 0 ? (
-          <p className={styles.pending}>Nothing reviewed yet.</p>
+          <p className={styles.pending}>Answer a few and this fills in.</p>
         ) : (
           agreement.modelExpert.map((result) => (
             <dl key={result.reviewer} className={styles.stats}>
               <div className={styles.reviewer}>
-                <dt>Reviewer</dt>
+                <dt>Teacher</dt>
                 <dd>{result.reviewer}</dd>
               </div>
               <div>
-                <dt>Accepted</dt>
+                <dt>You agreed with it</dt>
                 <dd className={styles.number}>
                   {percent(result.acceptanceRate)}
                   <span className={styles.detail}>
-                    {result.accepted} of {result.reviewed}
+                    {result.accepted} of the {result.reviewed} you answered
                   </span>
                 </dd>
               </div>
               <div>
-                <dt title="Of the relations the expert agreed exist, how many the model reversed">
-                  Wrong direction
-                </dt>
+                <dt>Right pair, wrong way round</dt>
                 <dd className={styles.number}>
                   {percent(result.directionErrorRate)}
-                  <span className={styles.detail}>{result.reversedCount} reversed</span>
+                  <span className={styles.detail}>{result.reversedCount} you reversed</span>
                 </dd>
               </div>
               <div>
-                <dt>Rejected</dt>
+                <dt>Not related at all</dt>
                 <dd className={styles.number}>{result.rejected}</dd>
               </div>
               <div>
-                <dt title="How much of the candidate this reviewer has judged">Coverage</dt>
+                <dt>
+                  <Explain term="coverage">How much you have got through</Explain>
+                </dt>
                 <dd className={styles.number}>
                   {percent(result.coverage)}
                   <span className={styles.detail}>
@@ -77,33 +94,36 @@ export function AgreementPanel({ agreement }: AgreementPanelProps) {
         )}
       </section>
 
-      <section aria-label="Inter-rater agreement">
-        <h3 className={styles.heading}>Expert against expert</h3>
+      <section aria-label="How often two teachers agreed with each other">
+        <h3 className={styles.heading}>Teacher against teacher</h3>
         {agreement.interRaterNote !== null ? (
           <p className={styles.note}>{agreement.interRaterNote}</p>
         ) : (
           agreement.interRater.map((result) => (
             <dl key={`${result.first}-${result.second}`} className={styles.stats}>
               <div className={styles.reviewer}>
-                <dt>Pair</dt>
+                <dt>Compared</dt>
                 <dd>
                   {result.first} &amp; {result.second}
                 </dd>
               </div>
               <div>
-                <dt>Raw agreement</dt>
+                <dt>Said the same thing</dt>
                 <dd className={styles.number}>
                   {percent(result.rawAgreement)}
                   <span className={styles.detail}>
-                    {result.agreed} of {result.compared}
+                    {result.agreed} of {result.compared} both answered
                   </span>
                 </dd>
               </div>
               <div>
-                <dt title="Agreement corrected for what two raters would reach by chance">
-                  Cohen&rsquo;s kappa
+                <dt>
+                  <Explain term="kappa">Allowing for lucky guesses</Explain>
                 </dt>
-                <dd className={styles.number}>{result.kappa.toFixed(3)}</dd>
+                <dd className={styles.number}>
+                  {result.kappa.toFixed(2)}
+                  <span className={styles.detail}>{kappaWords(result.kappa)}</span>
+                </dd>
               </div>
             </dl>
           ))
