@@ -15,10 +15,12 @@ from kda.features.learners.learner import (
     ConceptOutcomes,
     Learner,
     RecordedAttempt,
+    RecordedMark,
     YearGroup,
     next_ordinals,
 )
-from kda.features.learners.models import LearnerRow, RecordedAttemptRow
+from kda.features.learners.marks import Mark, expand
+from kda.features.learners.models import LearnerMarkRow, LearnerRow, RecordedAttemptRow
 
 
 class LearnerRepository(Protocol):
@@ -31,6 +33,12 @@ class LearnerRepository(Protocol):
     def record(
         self, code: str, session_id: str, outcomes: Sequence[ConceptOutcomes]
     ) -> tuple[RecordedAttempt, ...]: ...
+
+    def record_marks(
+        self, code: str, session_id: str, marks: Sequence[Mark]
+    ) -> tuple[RecordedAttempt, ...]: ...
+
+    def marks_for(self, code: str) -> tuple[RecordedMark, ...]: ...
 
     def attempts_for(self, code: str) -> tuple[RecordedAttempt, ...]: ...
 
@@ -87,6 +95,61 @@ class SqlAlchemyLearnerRepository:
                 written.append(row)
         self._session.flush()
         return tuple(_attempt(row) for row in written)
+
+    def record_marks(
+        self, code: str, session_id: str, marks: Sequence[Mark]
+    ) -> tuple[RecordedAttempt, ...]:
+        """Keep the mark as written, and append the outcomes it implies.
+
+        Both, deliberately. The attempts are what BKT reads; the mark is what the teacher
+        observed, and is the only form that can be shown back to them unchanged. They are
+        written in one transaction so a mark can never exist without its evidence, or the
+        reverse.
+        """
+        written: list[RecordedAttemptRow] = []
+        for mark in marks:
+            self._session.add(
+                LearnerMarkRow(
+                    learner_code=code,
+                    component_id=str(mark.component),
+                    score=mark.score,
+                    out_of=mark.out_of,
+                    session_id=session_id,
+                )
+            )
+            already = self._recorded_count(code, mark.component)
+            for offset, correct in enumerate(expand(mark)):
+                row = RecordedAttemptRow(
+                    learner_code=code,
+                    component_id=str(mark.component),
+                    ordinal=already + offset,
+                    correct=correct,
+                    session_id=session_id,
+                    # The order was inferred, not seen. Recorded so nothing downstream can
+                    # mistake this sequence for one a teacher actually witnessed.
+                    order_observed=False,
+                )
+                self._session.add(row)
+                written.append(row)
+        self._session.flush()
+        return tuple(_attempt(row) for row in written)
+
+    def marks_for(self, code: str) -> tuple[RecordedMark, ...]:
+        rows = self._session.execute(
+            select(LearnerMarkRow)
+            .where(LearnerMarkRow.learner_code == code)
+            .order_by(LearnerMarkRow.recorded_at, LearnerMarkRow.id)
+        ).scalars()
+        return tuple(
+            RecordedMark(
+                component=KnowledgeComponentId(row.component_id),
+                score=row.score,
+                out_of=row.out_of,
+                session_id=row.session_id,
+                recorded_at=row.recorded_at,
+            )
+            for row in rows
+        )
 
     def attempts_for(self, code: str) -> tuple[RecordedAttempt, ...]:
         rows = self._session.execute(

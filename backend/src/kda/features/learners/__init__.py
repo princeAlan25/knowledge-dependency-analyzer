@@ -19,6 +19,7 @@ from kda.features.learners.diagnosis import (
 from kda.features.learners.errors import (
     EmptyAttemptSequenceError,
     InvalidLearnerCodeError,
+    InvalidMarkError,
     LearnerCodeInUseError,
     LearnerRegistryError,
     NoRecordedEvidenceError,
@@ -29,11 +30,18 @@ from kda.features.learners.learner import (
     ConceptOutcomes,
     Learner,
     RecordedAttempt,
+    RecordedMark,
     YearGroup,
     normalise_code,
 )
+from kda.features.learners.marks import Mark, MarkBounds, MarkBoundsReader
 from kda.features.learners.repository import LearnerRepository, SqlAlchemyLearnerRepository
-from kda.features.learners.service import record_outcomes, register, require_learner
+from kda.features.learners.service import (
+    record_marks,
+    record_outcomes,
+    register,
+    require_learner,
+)
 
 __all__ = [
     "ConceptEvidence",
@@ -44,17 +52,23 @@ __all__ = [
     "EmptyAttemptSequenceError",
     "EvidenceReader",
     "InvalidLearnerCodeError",
+    "InvalidMarkError",
     "Learner",
     "LearnerCodeInUseError",
     "LearnerRegistryError",
     "LearnerRepository",
+    "Mark",
+    "MarkBounds",
+    "MarkBoundsReader",
     "NoRecordedEvidenceError",
     "RecordedAttempt",
+    "RecordedMark",
     "SqlAlchemyLearnerRepository",
     "UnknownComponentError",
     "UnknownLearnerError",
     "YearGroup",
     "normalise_code",
+    "record_marks",
     "record_outcomes",
     "register",
     "require_learner",

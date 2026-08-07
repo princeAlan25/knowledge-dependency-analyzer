@@ -256,6 +256,50 @@ export interface RecordAttemptsResult {
   readonly attempts: readonly RecordedAttempt[];
 }
 
+/** A score out of a total, at one concept, as the teacher wrote it. */
+export interface Mark {
+  readonly componentId: string;
+  readonly score: number;
+  readonly outOf: number;
+}
+
+export interface RecordedMark extends Mark {
+  readonly percentage: number;
+  readonly sessionId: string;
+  readonly recordedAt: string;
+}
+
+/**
+ * What a mark could mean, and what the system will take it to mean.
+ *
+ * A mark records how many answers were right, never the order. BKT weighs later answers more
+ * heavily than earlier ones, so the same mark can imply very different estimates — on this
+ * system's mean fitted parameters, 5 out of 10 spans 0.18 to 0.98.
+ */
+export interface MarkBounds {
+  readonly componentId: string;
+  readonly score: number;
+  readonly outOf: number;
+  /** If every right answer came first. */
+  readonly lowest: number;
+  /** If every right answer came last. */
+  readonly highest: number;
+  /** What the system will use: right answers spread evenly through the set. */
+  readonly assumed: number;
+  readonly spread: number;
+  /** The order matters more than the mark does. Ask for the order instead. */
+  readonly tooAmbiguous: boolean;
+}
+
+export interface RecordMarksResult {
+  readonly code: string;
+  readonly sessionId: string;
+  readonly marksRecorded: number;
+  readonly attemptsDerived: number;
+  readonly banked: boolean;
+  readonly bounds: readonly MarkBounds[];
+}
+
 export interface ConceptEvidence {
   readonly componentId: string;
   readonly recorded: number;

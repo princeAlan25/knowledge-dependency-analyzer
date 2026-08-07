@@ -81,8 +81,46 @@ class RecordedAttemptRow(Base):
     # sessions. See RecordedAttempt in learner.py for why it must not restart.
     ordinal: Mapped[int] = mapped_column(Integer)
     correct: Mapped[bool] = mapped_column()
+    # False when this outcome was derived from a mark rather than witnessed in sequence. BKT
+    # weighs later answers more heavily, so a mark of 5/10 is consistent with a posterior
+    # anywhere from 0.18 to 0.98 depending on an order nobody recorded. Storing the
+    # distinction means a derived sequence can never later be mistaken for a witnessed one.
+    order_observed: Mapped[bool] = mapped_column(default=True)
     # Groups everything recorded in one sitting, matching the session_id the assessment log
     # uses, so a teacher's data-entry session and the diagnosis it produced line up.
+    session_id: Mapped[str] = mapped_column(String(64), index=True)
+    recorded_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), index=True
+    )
+
+
+class LearnerMarkRow(Base):
+    """A score out of a total, as a teacher wrote it down.
+
+    Kept as well as the attempts derived from it, not instead. The attempts are what BKT reads;
+    this is what the teacher actually observed, and it is the only form in which the mark can be
+    shown back to them unchanged. Deriving the mark back out of the attempts would be lossy in
+    the one direction that matters: 7 of 10 and 14 of 20 expand differently but read the same.
+
+    Append-only, like the attempts. A corrected mark is a new row.
+    """
+
+    __tablename__ = "learner_mark"
+    __table_args__ = (
+        CheckConstraint("out_of BETWEEN 1 AND 100", name="ck_mark_out_of"),
+        CheckConstraint("score BETWEEN 0 AND out_of", name="ck_mark_score"),
+        Index("ix_learner_mark_lookup", "learner_code", "component_id"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    learner_code: Mapped[str] = mapped_column(
+        ForeignKey("learner.code", ondelete="CASCADE"), index=True
+    )
+    component_id: Mapped[str] = mapped_column(
+        ForeignKey("knowledge_component.id", ondelete="CASCADE"), index=True
+    )
+    score: Mapped[int] = mapped_column(Integer)
+    out_of: Mapped[int] = mapped_column(Integer)
     session_id: Mapped[str] = mapped_column(String(64), index=True)
     recorded_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), index=True

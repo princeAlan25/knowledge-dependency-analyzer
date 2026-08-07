@@ -22,6 +22,7 @@ from kda.api.dependencies import (
     get_known_components,
     get_learner_lister,
     get_learner_repository,
+    get_mark_bounds_reader,
     get_reserved_codes,
     get_tracer_factory,
 )
@@ -76,6 +77,7 @@ def create_app() -> FastAPI:
             get_known_components,
             get_diagnosis_runner(),
             get_evidence_reader(),
+            get_mark_bounds_reader(),
         ),
         prefix=API_PREFIX,
     )

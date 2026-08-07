@@ -21,9 +21,11 @@ from kda.features.learners.learner import (
     ConceptOutcomes,
     Learner,
     RecordedAttempt,
+    RecordedMark,
     YearGroup,
     normalise_code,
 )
+from kda.features.learners.marks import Mark, expand
 from kda.features.learners.service import record_outcomes, register, require_learner
 
 
@@ -31,6 +33,7 @@ class FakeRepository:
     def __init__(self) -> None:
         self.learners: dict[str, Learner] = {}
         self.attempts: list[RecordedAttempt] = []
+        self.marks: list[RecordedMark] = []
 
     def register(self, learner: Learner) -> None:
         self.learners[learner.code] = learner
@@ -58,6 +61,37 @@ class FakeRepository:
                 self.attempts.append(attempt)
                 written.append(attempt)
         return tuple(written)
+
+    def record_marks(
+        self, code: str, session_id: str, marks: Sequence[Mark]
+    ) -> tuple[RecordedAttempt, ...]:
+        written: list[RecordedAttempt] = []
+        for mark in marks:
+            self.marks.append(
+                RecordedMark(
+                    component=mark.component,
+                    score=mark.score,
+                    out_of=mark.out_of,
+                    session_id=session_id,
+                    recorded_at=datetime.now(UTC),
+                )
+            )
+            already = sum(1 for a in self.attempts if a.component == mark.component)
+            for offset, correct in enumerate(expand(mark)):
+                attempt = RecordedAttempt(
+                    component=mark.component,
+                    ordinal=already + offset,
+                    correct=correct,
+                    session_id=session_id,
+                    recorded_at=datetime.now(UTC),
+                )
+                self.attempts.append(attempt)
+                written.append(attempt)
+        return tuple(written)
+
+    def marks_for(self, code: str) -> tuple[RecordedMark, ...]:
+        del code
+        return tuple(self.marks)
 
     def attempts_for(self, code: str) -> tuple[RecordedAttempt, ...]:
         del code

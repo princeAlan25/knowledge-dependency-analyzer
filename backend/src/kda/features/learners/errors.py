@@ -66,6 +66,13 @@ class UnknownComponentError(LearnerRegistryError):
         self.component = component
 
 
+class InvalidMarkError(LearnerRegistryError):
+    def __init__(self, component: KnowledgeComponentId, reason: str) -> None:
+        super().__init__(f"the mark for {component!r} is not usable: {reason}.")
+        self.component = component
+        self.reason = reason
+
+
 class NoRecordedEvidenceError(LearnerRegistryError):
     """A diagnosis was asked for on a learner nobody has recorded anything about.
 

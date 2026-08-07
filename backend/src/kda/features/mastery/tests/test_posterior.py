@@ -1,3 +1,5 @@
+from itertools import permutations
+
 import pytest
 from hypothesis import assume, given, settings
 from hypothesis import strategies as st
@@ -148,3 +150,61 @@ def test_an_impossible_observation_leaves_the_posterior_untouched() -> None:
         slips=Probability(0.0),
     )
     assert condition_on_response(Probability(0.0), parameters, correct=True).value == 0.0
+
+
+@st.composite
+def fittable_parameter_sets(draw: st.DrawFn) -> BktParameters:
+    """Non-degenerate, and with every rate far enough from zero to be a real fit.
+
+    The floor is 0.001. Across this system's 527 fitted components the smallest guess rate is
+    0.0059 and the smallest slip rate is 0.0081, so the tested band strictly contains the one
+    the system actually operates in. The restriction is not cosmetic: at rates near zero an
+    answer becomes conclusive, an answer contradicting the current belief becomes impossible
+    under the model, and the `evidence == 0` guard freezes the posterior rather than moving it.
+    Sequences then stop behaving monotonically at all.
+    """
+    floor = st.floats(min_value=0.001, max_value=1.0, allow_nan=False, allow_infinity=False)
+    guesses = draw(floor)
+    slips = draw(st.floats(min_value=0.001, max_value=max(0.001, 0.99 - guesses)))
+    return BktParameters(
+        prior=Probability(draw(probabilities)),
+        learns=Probability(draw(floor)),
+        guesses=Probability(guesses),
+        slips=Probability(slips),
+    )
+
+
+@settings(max_examples=80)
+@given(parameters=fittable_parameter_sets(), correct=st.integers(0, 4), wrong=st.integers(0, 4))
+def test_the_two_bunched_orderings_bracket_every_other_ordering(
+    parameters: BktParameters, correct: int, wrong: int
+) -> None:
+    """All-correct-first and all-correct-last bound every interleaving between them.
+
+    The learning transition is applied after every observation, so later evidence weighs more
+    than earlier evidence, and bunching the successes at one end or the other pushes the result
+    furthest.
+
+    This is what lets a mark - which records how many answers were right and never the order -
+    be reported as a range at the cost of two traces rather than one per permutation. A bare
+    mark is otherwise deceptively lossy: on this system's real fitted parameters a score of 3
+    out of 8 is consistent with a posterior anywhere from 0.12 to 0.94.
+
+    Two things are deliberately not claimed. Which of the pair is the lower: ordinarily
+    correct-first, but the order reverses when guess and slip approach zero. And that the
+    property holds for every conceivable parameter set: it does not, which is why the strategy
+    above is bounded to the band real fits occupy. Both exceptions were found by this test
+    rather than reasoned about, after an earlier version asserted more than was true.
+    """
+    assume(correct + wrong > 0)
+    outcomes = [True] * correct + [False] * wrong
+
+    bunched = [
+        trace(parameters, outcomes).value,
+        trace(parameters, list(reversed(outcomes))).value,
+    ]
+    lowest, highest = min(bunched), max(bunched)
+
+    for ordering in set(permutations(outcomes)):
+        final = trace(parameters, ordering).value
+        assert lowest - 1e-9 <= final <= highest + 1e-9

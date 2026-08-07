@@ -1,7 +1,60 @@
 import { describe, expect, it } from "vitest";
 
-import { toDiagnosis } from "./client";
+import { toDiagnosis, toRecordMarksResult } from "./client";
 import { MalformedResponseError } from "./parse";
+
+const MARKS_BODY = {
+  code: "RP-S1-001",
+  session_id: "s1",
+  marks_recorded: 1,
+  attempts_derived: 10,
+  banked: true,
+  bounds: [
+    {
+      component_id: "adding_fractions",
+      score: 5,
+      out_of: 10,
+      lowest: 0.175,
+      highest: 0.983,
+      assumed: 0.562,
+      spread: 0.808,
+      too_ambiguous: true,
+    },
+  ],
+};
+
+describe("mark conversion", () => {
+  it("carries the range a mark could mean, not only what will be used", () => {
+    const bounds = toRecordMarksResult(MARKS_BODY).bounds[0]!;
+
+    expect(bounds.lowest).toBe(0.175);
+    expect(bounds.highest).toBe(0.983);
+    expect(bounds.assumed).toBe(0.562);
+    expect(bounds.tooAmbiguous).toBe(true);
+  });
+
+  it("reports a dry run as having written nothing", () => {
+    const result = toRecordMarksResult({
+      ...MARKS_BODY,
+      banked: false,
+      attempts_derived: 0,
+      marks_recorded: 0,
+    });
+
+    expect(result.banked).toBe(false);
+    expect(result.attemptsDerived).toBe(0);
+  });
+
+  it("names the missing field rather than yielding undefined", () => {
+    const broken = {
+      ...MARKS_BODY,
+      bounds: [{ ...MARKS_BODY.bounds[0], too_ambiguous: undefined }],
+    };
+
+    expect(() => toRecordMarksResult(broken)).toThrow(MalformedResponseError);
+    expect(() => toRecordMarksResult(broken)).toThrow(/too_ambiguous/);
+  });
+});
 
 const DIAGNOSIS_BODY = {
   code: "RP-S1-001",

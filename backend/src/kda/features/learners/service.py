@@ -22,6 +22,7 @@ from kda.features.learners.learner import (
     YearGroup,
     normalise_code,
 )
+from kda.features.learners.marks import Mark
 from kda.features.learners.repository import LearnerRepository
 
 logger = structlog.get_logger(__name__)
@@ -109,6 +110,44 @@ def record_outcomes(
         concepts=len(outcomes),
         attempts=len(written),
         correct=sum(1 for attempt in written if attempt.correct),
+    )
+    return sitting, written
+
+
+def record_marks(
+    repository: LearnerRepository,
+    *,
+    code: str,
+    marks: Sequence[Mark],
+    known_components: Container[str] | None = None,
+    session_id: str | None = None,
+) -> tuple[str, tuple[RecordedAttempt, ...]]:
+    """Record scores, and the outcomes they imply, as one sitting.
+
+    Same concept check and same all-or-nothing rule as recording answers individually: a
+    teacher who mistyped one concept of five must not end up with four recorded and a retype
+    that doubles them.
+    """
+    learner = repository.find(normalise_code(code))
+    if learner is None:
+        raise UnknownLearnerError(code)
+
+    if known_components is not None:
+        for mark in marks:
+            if str(mark.component) not in known_components:
+                raise UnknownComponentError(mark.component)
+
+    sitting = session_id or uuid4().hex
+    written = repository.record_marks(learner.code, sitting, marks)
+    logger.info(
+        "marks_recorded",
+        code=learner.code,
+        session_id=sitting,
+        concepts=len(marks),
+        attempts=len(written),
+        # Logged because a posterior built from these rests on an order nobody witnessed, and
+        # the audit trail should say so at the point the evidence entered.
+        order_observed=False,
     )
     return sitting, written
 
