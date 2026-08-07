@@ -1,13 +1,20 @@
 # Project State
 
-**Last updated:** 2026-08-02  **Commit:** `main` is 38e556e  **Days to feature freeze (Aug 27):** 25  **Days to deadline (Aug 31):** 29
+**Last updated:** 2026-08-07  **Branch:** `feature/llm-proposer`  **Days to feature freeze (Aug 27):** 20  **Days to deadline (Aug 31):** 24
 
 ## Phase
 
-Phases 0 through 6 complete and merged, through PR #20, which also carried Phase 9's study 2.
-Phase 7's teacher dashboard is on branch `feature/dag-dashboard`, not yet merged. The student
-practice flow, Phase 8 (CBC bootstrapping), Phase 9's study 3 (usability) and Phase 10 (thesis
-artifacts) remain.
+Phases 0 through 6 complete and merged. Phase 7's teacher dashboard, Phase 8's whole pipeline
+(sweep, refinement, persistence, review screen, agreement) and the evaluation screen are built
+on `feature/llm-proposer`, not yet merged.
+
+**What is built is not the same as what is measured.** Phase 8's gate is not met: the pipeline
+runs and 170 candidate relations are stored, but **0 of 170 have been reviewed by a lecturer**,
+so there is no model-expert agreement figure and no inter-rater figure. That is the single
+outstanding item on the critical path, and it is not something the agent can close.
+
+Remaining: Phase 7's student practice flow, Phase 8's lecturer review (the gate above), Phase
+9's study 3 (usability), Phase 10 (thesis artifacts).
 
 The plan had Phase 6 landing around 15 August. It landed on the 1st.
 
@@ -28,10 +35,91 @@ rather than here, where it goes stale silently.
 
 ## In flight
 
-`feature/gap-localisation-study`, handed to Prince for testing and not yet committed.
+`feature/llm-proposer`, pushed and awaiting Prince's PR. Carries Phase 8 end to end, the
+dashboard redesign, the learner profile, and the evaluation screen.
 
 The sections below record each phase as it landed, newest first. They are a log rather than a
 plan; the plan is *Next 3 actions* at the end.
+
+## The learner register and recorded attempts, 2026-08-07
+
+Until now a real learner could not enter the system. The only learners were the dataset's and
+the only evidence was the Junyi problem log. `#/enrol` registers one; `#/record` takes the
+answers a teacher observed and runs a diagnosis from them.
+
+New slice `features/learners`, two tables (`learner`, `learner_attempt`), migration
+`b3f81a9c47d2` written by hand and verified to reverse and reapply. 44 new backend tests and 5
+new frontend tests; **388 backend passed, 88 frontend passed**, 10 import contracts kept.
+
+**Decisions taken**
+
+- **No personal data, and no field for it.** A learner is a code, a year group and a class
+  label. No name, no date of birth, no school, no contact — absent rather than optional. A test
+  asserts the field set so one cannot be added without a deliberate decision. Prince chose this
+  over a full profile when asked; it is the Law No. 058/2021 minimisation posture the thesis
+  will have to defend, and it means a learner's record can go on a projector.
+- **Teacher-recorded outcomes, not an item bank.** Junyi ships no question text and no answer
+  keys, so a registered learner had nothing to be asked. Rather than author an item bank, the
+  teacher asks their own questions and records right/wrong per concept. Prince chose this over
+  building the student practice screen. It plugs into the existing `ReplayProbeSource`, so there
+  is no second code path.
+- **Attempts are append-only and ordinals continue across sittings.** A correction is a further
+  attempt, never an edit. An ordinal that restarted per session would let the replay re-serve
+  consumed evidence: arithmetically fine, inputs no longer independent.
+- **A code the dataset already answers to is refused.** Registering `131169` would merge a real
+  child's record with a Junyi learner's and nothing would raise.
+- **A diagnosis reports whether its gap rested on evidence.** Where nothing was recorded at the
+  halting concept, the posterior shown is the population prior. Measured on a real run: 16 of 17
+  concepts visited had nothing recorded, and the walk halted on one of them. `gap_rested_on_
+  evidence` and `unevidenced` are on the response and warned about on screen.
+
+**Bugs found while building it**
+
+- **A concept outside the graph gave a 500 with a database traceback**, the foreign key being
+  the only check. Now validated before the write, and the whole sitting is refused rather than
+  partially accepted — partial acceptance would double the evidence a retype produced.
+- **`lint-imports` caught my own test importing `api/errors`**, violating "nothing below a
+  composition root imports one". The contract was right; the HTTP status mapping moved to
+  `api/tests` where that layer owns it, and the slice test asserts the exception instead.
+
+**Not built.** Interactive probing of a student on screen — the teacher still asks the questions
+themselves. That remains Phase 7's student practice flow and still needs an item bank.
+
+## The evaluation screen, 2026-08-06
+
+`#/evaluation` serves what is in `evaluation/results/`, so the measured results can be read
+without opening a JSON file and so no figure travels without the run that produced it.
+
+New slice `features/evaluation_results`: `artifacts.py` reads the directory, `schemas.py` gives
+each study a typed shape, `service.py` assembles the response, `router.py` exposes
+`GET /api/v1/evaluation/studies`. It touches no database — the screen works with Postgres down,
+which also means the results survive a demo whose container will not start. 17 new backend
+tests, 20 new frontend tests; 318 backend passed, 83 frontend passed.
+
+**Decisions taken**
+
+- **The screen computes nothing.** Every figure is a field in an artifact. A screen that
+  recalculated a metric could disagree with the file behind it, and then neither would be
+  trustworthy. Metrics an artifact does not contain are absent, never defaulted — the earlier
+  gap sweep recorded verdict counts and the later one recorded the gap's fitted parameters, and
+  neither is zero-filled for the other, because a zero reads as a measurement.
+- **No run button.** A study is a long seeded job whose configuration is part of its own
+  record; one started from a browser would produce a number with nothing behind it.
+- **Every artifact is shown, not the newest per study.** The two gap-localisation runs answer
+  different questions — one sweeps the threshold, the other sweeps the probe budget more deeply
+  — and reducing the study to its most recent file would silently discard the other.
+- **`-dirty` is surfaced on the face of the result.** Both gap-localisation artifacts on disk
+  carry it, so neither is reproducible from the SHA it names. Re-running both from a clean tree
+  before the thesis quotes them is now a tracked item under *Known issues*.
+- **Small multiples, not an emphasis chart, for the threshold sweep.** The palette validator
+  failed the muted-context colour on the chroma floor, which is the check saying grey cannot
+  carry identity: four grey lines would be indistinguishable. One panel per threshold gives each
+  panel a single series and needs no legend at all.
+- **Usability is named as unmeasured rather than omitted.** Two studies of three on a page reads
+  as though the third does not exist.
+
+**Also corrected here.** The README listed the Phase 8 review screen under *Not yet built* while
+documenting it as built forty lines earlier. The code is the truth; the stale line is gone.
 
 ## Phase 8 — the first real candidate DAG, 2026-08-03
 
@@ -1205,6 +1293,11 @@ section above.
 - The mastery threshold is a single global constant rather than per-component, and the same is now true of the weak-discriminability bound. Both are single-sourced in `Settings` and both are swept by study 2, so the effect of each is measured rather than assumed.
 - `entries_from_session` banks one row per probed component per session. A learner probed at many components across many sessions accumulates rows linearly; no pruning or retention policy exists. Fine at the sizes involved here, and a Law No. 058/2021 retention question for Phase 10 rather than a performance one.
 
+Added 2026-08-06:
+
+- **Both gap-localisation artifacts were produced from a modified working tree**; their commits end `-dirty`, so neither is reproducible from the SHA it names. Every stochastic step is seeded, so a clean re-run should reproduce them exactly — but until it has been done, the thesis cannot quote them as reproducible. The evaluation screen now states this on the result itself rather than in a footnote. Study 1's artifact is clean.
+- **Postgres was not reachable during the 2026-08-06 verification run**, so 26 `requires_database` tests skipped rather than ran. Docker Desktop was simply not running on the Windows host; ports 5433 and 20128 were both refused. This does not contradict the standing note below — when Docker Desktop is up, the port is published and the tests run. It does mean the DB-backed tests on `feature/llm-proposer` were last exercised on 2026-08-03, and CI is what covers them now.
+
 Closed on 2026-08-02:
 
 - ~~CI pins `uv` 0.11.32; the host has 0.11.33.~~ Aligned to 0.11.33.
@@ -1216,32 +1309,30 @@ Closed on 2026-08-02:
 
 ## Next 3 actions
 
-Everything outstanding as of 2026-08-02 was closed in the pass recorded above. What remains is
-new work, not debt.
+Updated 2026-08-06. The first two are not code, and that is the point: everything the agent can
+build alone is now built, and both remaining gates need people whose time has lead time.
 
-1. **Phase 8 — Rwandan CBC DAG bootstrapping.** The original contribution, and the part a panel
-   will treat as the novelty claim. Untouched, and now the largest risk on the board. Needs an
-   LLM pairwise prompt, deduplication, cycle breaking, a lecturer review screen, and an
-   agreement statistic. The review screen can reuse the dashboard's layout and API client.
-2. **Phase 9, study 3 — usability.** System Usability Scale with 5–8 participants plus expert
-   review of the bootstrapped CBC DAG. Depends on Phase 8 existing and on consented
-   participants being lined up, which is lead time Prince controls and should start now rather
-   than when Phase 8 lands.
-3. **Phase 7, part two — the student practice flow.** Needs an HTTP endpoint for serving probes
-   interactively, which does not exist: probing currently happens inside a trace, server-side.
-   Lower value than the two above, since the dashboard is the demo, and first on the charter's
-   order of sacrifice.
+1. **A lecturer at `#/review`.** Phase 8's gate. 170 candidate relations are stored and 0 are
+   judged, so there is no agreement statistic and the novelty claim currently has a pipeline
+   behind it and no evidence. One afternoon closes it; two lecturers are needed if inter-rater
+   kappa is wanted, and the charter's Phase 8 gate asks for it. **Only Prince can arrange this,
+   and it is the longest pole on the board.**
+2. **Participants for Phase 9, study 3.** System Usability Scale, 5–8 consented people, on the
+   practice and review screens. Same lead-time problem; start recruiting now rather than when
+   there is a slot for the sessions.
+3. **Re-run both gap-localisation studies from a clean tree.** Both artifacts carry `-dirty`
+   commits, so neither is reproducible from the SHA it names, and the evaluation screen now says
+   so on the face of the result. The numbers are believed correct — every stochastic step is
+   seeded — but "believed correct" is not the standard the thesis is held to.
+
+Then, in order of value: Phase 10's thesis artifacts, and Phase 7's student practice flow. The
+practice flow needs an HTTP endpoint for serving probes interactively, which does not exist —
+probing currently happens inside a trace, server-side. It is first on the charter's order of
+sacrifice and the dashboard is the demo, so it is genuinely optional.
 
 Deferred deliberately: the Concept Bank's signed JSON export/import mock, which the charter
 scopes as a mock and places first in the order of sacrifice.
 
-Standing constraint: feature freeze is 27 August, 25 days out. Phase 9 must not be sacrificed.
+Standing constraint: feature freeze is 27 August, 21 days out. Phase 9 must not be sacrificed.
 On the charter's order of sacrifice — frontend polish first, then Phase 8's breadth, then the
-export/import mock — Phase 8 narrowing to a single sub-domain is the realistic plan rather than
-the fallback.
-
-Deferred deliberately: the Concept Bank's signed JSON export/import mock, which the charter
-scopes as a mock and places first in the order of sacrifice.
-
-Standing constraint: feature freeze is 27 August. Phase 8 (CBC bootstrapping, the original
-contribution) and Phase 10 (thesis artifacts) also remain. Phase 9 must not be sacrificed.
+export/import mock — Phase 8 staying at one sub-domain is the plan, not the fallback.

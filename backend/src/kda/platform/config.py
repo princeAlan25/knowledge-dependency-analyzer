@@ -1,7 +1,13 @@
 from functools import lru_cache
+from pathlib import Path
 
 from pydantic import Field, PostgresDsn, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+# backend/src/kda/platform/config.py -> the repository root. The evaluation scripts and the API
+# are two views of one checkout, which is what lets the API show exactly the artifacts a
+# reviewer finds on disk. Deployments that separate them set KDA_EVALUATION_RESULTS_DIR.
+_REPOSITORY_ROOT = Path(__file__).resolve().parents[4]
 
 
 class Settings(BaseSettings):
@@ -10,6 +16,11 @@ class Settings(BaseSettings):
     database_url: PostgresDsn = Field(
         default=PostgresDsn("postgresql+psycopg://kda:kda@localhost:5433/kda"),
     )
+
+    # Where the scripts under evaluation/ write their timestamped artifacts. The API reads
+    # this directory and never writes to it: results come from a seeded, recorded script run,
+    # not from an HTTP request.
+    evaluation_results_dir: Path = _REPOSITORY_ROOT / "evaluation" / "results"
 
     # Every stochastic step in the project draws from this, so an evaluation run can be
     # reproduced exactly from the value recorded in its result artifact.

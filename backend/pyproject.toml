@@ -234,6 +234,46 @@ forbidden_modules = [
 ]
 
 [[tool.importlinter.contracts]]
+name = "learners reaches no other slice at all"
+type = "forbidden"
+# As strict as evaluation_results, and for a related reason. This slice holds what a human
+# typed in: who is enrolled and what they answered. Diagnosing them needs the graph, the
+# fitted parameters and the Concept Bank, and the temptation is to reach for all three from
+# here. Instead the slice declares the shape of a diagnosis and the Protocol that produces
+# one, and the composition root supplies an implementation. A dependency appearing below
+# would mean that boundary had quietly gone.
+allow_indirect_imports = true
+source_modules = ["kda.features.learners"]
+forbidden_modules = [
+    "kda.features.backward_tracing",
+    "kda.features.concept_bank",
+    "kda.features.curriculum_authoring",
+    "kda.features.diagnostics",
+    "kda.features.evaluation_results",
+    "kda.features.knowledge_graph",
+    "kda.features.mastery",
+]
+
+[[tool.importlinter.contracts]]
+name = "evaluation_results reaches no other slice at all"
+type = "forbidden"
+# Stricter than the contracts above, which forbid only routers and repositories. This slice
+# reads JSON off disk and serves it; it has no reason to touch another slice's anything, and a
+# dependency appearing here would mean a figure on the evaluation screen had started coming
+# from live application state rather than from the artifact it claims to come from.
+allow_indirect_imports = true
+source_modules = ["kda.features.evaluation_results"]
+forbidden_modules = [
+    "kda.features.backward_tracing",
+    "kda.features.concept_bank",
+    "kda.features.curriculum_authoring",
+    "kda.features.diagnostics",
+    "kda.features.knowledge_graph",
+    "kda.features.mastery",
+    "kda.platform",
+]
+
+[[tool.importlinter.contracts]]
 name = "The domain layer depends on nothing in the system"
 type = "forbidden"
 source_modules = ["kda.domain"]

@@ -11,20 +11,32 @@
 import type {
   Agreement,
   Assessment,
+  BudgetPoint,
   Candidate,
   ComponentHistory,
+  ConceptOutcomes,
+  Diagnosis,
+  EvaluationResults,
   EvidenceSource,
+  GapLocalisationRun,
+  GapParameters,
+  LearnerEvidence,
   LearnerJourney,
   LearnerSummary,
   MasteryState,
+  PredictiveAccuracyRun,
+  RecordAttemptsResult,
+  RegisteredLearner,
   PrerequisiteEdge,
   PrerequisiteGraph,
   Provenance,
   Review,
+  RunProvenance,
   StudentMastery,
   Trace,
   TraceStep,
   Verdict,
+  YearGroup,
 } from "./contracts";
 import {
   asArray,
@@ -396,6 +408,381 @@ export async function fetchLearners(): Promise<LearnerSummary[]> {
 
 export async function fetchJourney(studentId: string): Promise<LearnerJourney> {
   return toJourney(await request(`/students/${encodeURIComponent(studentId)}/journey`));
+}
+
+function toRunProvenance(value: unknown, path: string): RunProvenance {
+  const entry = asRecord(value, path);
+  const dataset = asRecord(entry.dataset, `${path}.dataset`);
+  return {
+    artifact: asString(entry.artifact, `${path}.artifact`),
+    study: asString(entry.study, `${path}.study`),
+    commit: asString(entry.commit, `${path}.commit`),
+    reproducible: asBoolean(entry.reproducible, `${path}.reproducible`),
+    seed: asNumber(entry.seed, `${path}.seed`),
+    startedUtc: asString(entry.started_utc, `${path}.started_utc`),
+    durationSeconds: asNumber(entry.duration_seconds, `${path}.duration_seconds`),
+    dataset: {
+      name: asString(dataset.name, `${path}.dataset.name`),
+      rows: asNumber(dataset.rows, `${path}.dataset.rows`),
+      problemLogSha256: asString(dataset.problem_log_sha256, `${path}.dataset.problem_log_sha256`),
+      reducedParquetSha256: asString(
+        dataset.reduced_parquet_sha256,
+        `${path}.dataset.reduced_parquet_sha256`,
+      ),
+      reducedByCommit: asString(dataset.reduced_by_commit, `${path}.dataset.reduced_by_commit`),
+    },
+  };
+}
+
+/** Counts keyed by verdict, absent where the run did not record them. */
+function toNumberMap(value: unknown, path: string): Record<string, number> | null {
+  if (value === null || value === undefined) return null;
+  const entry = asRecord(value, path);
+  return Object.fromEntries(
+    Object.entries(entry).map(([key, item]) => [key, asNumber(item, `${path}.${key}`)]),
+  );
+}
+
+function toGapParameterMap(value: unknown, path: string): Record<string, GapParameters> | null {
+  if (value === null || value === undefined) return null;
+  const entry = asRecord(value, path);
+  return Object.fromEntries(
+    Object.entries(entry).map(([key, item]) => {
+      const parameters = asRecord(item, `${path}.${key}`);
+      return [
+        key,
+        {
+          n: asNumber(parameters.n, `${path}.${key}.n`),
+          guesses: asNumber(parameters.guesses, `${path}.${key}.guesses`),
+          slips: asNumber(parameters.slips, `${path}.${key}.slips`),
+          prior: asNumber(parameters.prior, `${path}.${key}.prior`),
+          learns: asNumber(parameters.learns, `${path}.${key}.learns`),
+        },
+      ];
+    }),
+  );
+}
+
+function toBudgetPoint(value: unknown, path: string): BudgetPoint {
+  const entry = asRecord(value, path);
+  return {
+    budget: asNumber(entry.budget, `${path}.budget`),
+    trials: asNumber(entry.trials, `${path}.trials`),
+    exact: asNumber(entry.exact, `${path}.exact`),
+    exactRate: asNumber(entry.exact_rate, `${path}.exact_rate`),
+    exactRateLow: asNumber(entry.exact_rate_low, `${path}.exact_rate_low`),
+    exactRateHigh: asNumber(entry.exact_rate_high, `${path}.exact_rate_high`),
+    meanProbes: asNumber(entry.mean_probes, `${path}.mean_probes`),
+    medianProbes: asNumber(entry.median_probes, `${path}.median_probes`),
+    meanVisited: asNumber(entry.mean_visited, `${path}.mean_visited`),
+    budgetExhausted: asNumber(entry.budget_exhausted, `${path}.budget_exhausted`),
+    fittedTrials: asNumber(entry.fitted_trials, `${path}.fitted_trials`),
+    fittedExact: asNumber(entry.fitted_exact, `${path}.fitted_exact`),
+    pooledTrials: asNumber(entry.pooled_trials, `${path}.pooled_trials`),
+    pooledExact: asNumber(entry.pooled_exact, `${path}.pooled_exact`),
+    verdicts: toNumberMap(entry.verdicts, `${path}.verdicts`),
+    gapParametersByVerdict: toGapParameterMap(
+      entry.gap_parameters_by_verdict,
+      `${path}.gap_parameters_by_verdict`,
+    ),
+  };
+}
+
+function toPredictiveRun(value: unknown, path: string): PredictiveAccuracyRun {
+  const entry = asRecord(value, path);
+  const metrics = asRecord(entry.metrics, `${path}.metrics`);
+  const preprocessing = asRecord(entry.preprocessing, `${path}.preprocessing`);
+  return {
+    provenance: toRunProvenance(entry.provenance, `${path}.provenance`),
+    partial: asBoolean(entry.partial, `${path}.partial`),
+    metrics: {
+      weightedComponentAuc: asNumber(
+        metrics.weighted_component_auc,
+        `${path}.metrics.weighted_component_auc`,
+      ),
+      meanComponentAuc: asNumber(metrics.mean_component_auc, `${path}.metrics.mean_component_auc`),
+      medianComponentAuc: asNumber(
+        metrics.median_component_auc,
+        `${path}.metrics.median_component_auc`,
+      ),
+      pooledAuc: asNumber(metrics.pooled_auc, `${path}.metrics.pooled_auc`),
+      rmse: asNumber(metrics.rmse, `${path}.metrics.rmse`),
+      componentsScored: asNumber(metrics.components_scored, `${path}.metrics.components_scored`),
+      componentsSkipped: asNumber(metrics.components_skipped, `${path}.metrics.components_skipped`),
+      predictions: asNumber(metrics.predictions, `${path}.metrics.predictions`),
+    },
+    preprocessing: {
+      splitUnit: asString(preprocessing.split_unit, `${path}.preprocessing.split_unit`),
+      heldoutFraction: asNumber(
+        preprocessing.heldout_fraction,
+        `${path}.preprocessing.heldout_fraction`,
+      ),
+      minimumStudents: asNumber(
+        preprocessing.minimum_students,
+        `${path}.preprocessing.minimum_students`,
+      ),
+      minimumSequence: asNumber(
+        preprocessing.minimum_sequence,
+        `${path}.preprocessing.minimum_sequence`,
+      ),
+      numFits: asNumber(preprocessing.num_fits, `${path}.preprocessing.num_fits`),
+      componentsInLog: asNumber(
+        preprocessing.components_in_log,
+        `${path}.preprocessing.components_in_log`,
+      ),
+      componentsFittable: asNumber(
+        preprocessing.components_fittable,
+        `${path}.preprocessing.components_fittable`,
+      ),
+      componentsTargeted: asNumber(
+        preprocessing.components_targeted,
+        `${path}.preprocessing.components_targeted`,
+      ),
+    },
+    perComponent: asArray(entry.per_component, `${path}.per_component`).map((item, index) => {
+      const componentPath = `${path}.per_component[${index.toString()}]`;
+      const component = asRecord(item, componentPath);
+      return {
+        component: asString(component.component, `${componentPath}.component`),
+        auc: asNumber(component.auc, `${componentPath}.auc`),
+        rmse: asNumber(component.rmse, `${componentPath}.rmse`),
+        predictions: asNumber(component.predictions, `${componentPath}.predictions`),
+        testStudents: asNumber(component.test_students, `${componentPath}.test_students`),
+        trainStudents: asNumber(component.train_students, `${componentPath}.train_students`),
+        guesses: asNumber(component.guesses, `${componentPath}.guesses`),
+        slips: asNumber(component.slips, `${componentPath}.slips`),
+        prior: asNumber(component.prior, `${componentPath}.prior`),
+        learns: asNumber(component.learns, `${componentPath}.learns`),
+      };
+    }),
+  };
+}
+
+function toGapRun(value: unknown, path: string): GapLocalisationRun {
+  const entry = asRecord(value, path);
+  const configuration = asRecord(entry.configuration, `${path}.configuration`);
+  const numbers = (key: string): number[] =>
+    asArray(configuration[key], `${path}.configuration.${key}`).map((item, index) =>
+      asNumber(item, `${path}.configuration.${key}[${index.toString()}]`),
+    );
+  const count = (key: string): number =>
+    asNumber(configuration[key], `${path}.configuration.${key}`);
+  return {
+    provenance: toRunProvenance(entry.provenance, `${path}.provenance`),
+    configuration: {
+      learnersRequested: count("learners_requested"),
+      learnersSimulated: count("learners_simulated"),
+      thresholds: numbers("thresholds"),
+      budgets: numbers("budgets"),
+      referenceThreshold: count("reference_threshold"),
+      probesPerComponent: count("probes_per_component"),
+      responsesPerComponent: count("responses_per_component"),
+      minimumEstimableAncestors: count("minimum_estimable_ancestors"),
+      componentsInGraph: count("components_in_graph"),
+      edgesInGraph: count("edges_in_graph"),
+      candidateFailedComponents: count("candidate_failed_components"),
+      parametersFitted: count("parameters_fitted"),
+      parametersPooled: count("parameters_pooled"),
+    },
+    perThreshold: asArray(entry.per_threshold, `${path}.per_threshold`).map((item, index) => {
+      const sweepPath = `${path}.per_threshold[${index.toString()}]`;
+      const sweep = asRecord(item, sweepPath);
+      return {
+        threshold: asNumber(sweep.threshold, `${sweepPath}.threshold`),
+        perBudget: asArray(sweep.per_budget, `${sweepPath}.per_budget`).map((point, pointIndex) =>
+          toBudgetPoint(point, `${sweepPath}.per_budget[${pointIndex.toString()}]`),
+        ),
+      };
+    }),
+  };
+}
+
+export function toEvaluationResults(value: unknown): EvaluationResults {
+  const body = asRecord(value, "evaluation");
+  const named = (key: string, path: string): { study: string; reason: string }[] =>
+    asArray(body[key], path).map((item, index) => {
+      const entryPath = `${path}[${index.toString()}]`;
+      const entry = asRecord(item, entryPath);
+      return {
+        study: asString(entry.study, `${entryPath}.study`),
+        reason: asString(entry.reason, `${entryPath}.reason`),
+      };
+    });
+  return {
+    predictiveAccuracy: asArray(body.predictive_accuracy, "evaluation.predictive_accuracy").map(
+      (item, index) =>
+        toPredictiveRun(item, `evaluation.predictive_accuracy[${index.toString()}]`),
+    ),
+    gapLocalisation: asArray(body.gap_localisation, "evaluation.gap_localisation").map(
+      (item, index) => toGapRun(item, `evaluation.gap_localisation[${index.toString()}]`),
+    ),
+    notMeasured: named("not_measured", "evaluation.not_measured"),
+    unreadable: asArray(body.unreadable, "evaluation.unreadable").map((item, index) => {
+      const entryPath = `evaluation.unreadable[${index.toString()}]`;
+      const entry = asRecord(item, entryPath);
+      return {
+        artifact: asString(entry.artifact, `${entryPath}.artifact`),
+        reason: asString(entry.reason, `${entryPath}.reason`),
+      };
+    }),
+  };
+}
+
+export async function fetchEvaluationResults(): Promise<EvaluationResults> {
+  return toEvaluationResults(await request("/evaluation/studies"));
+}
+
+const YEAR_GROUPS = ["S1", "S2", "S3"] as const satisfies readonly YearGroup[];
+
+function toRegisteredLearner(value: unknown, path: string): RegisteredLearner {
+  const entry = asRecord(value, path);
+  return {
+    code: asString(entry.code, `${path}.code`),
+    yearGroup: asOneOf(entry.year_group, YEAR_GROUPS, `${path}.year_group`),
+    classLabel: asString(entry.class_label, `${path}.class_label`),
+    note: asString(entry.note, `${path}.note`),
+    registeredAt: asString(entry.registered_at, `${path}.registered_at`),
+  };
+}
+
+export async function fetchRegisteredLearners(): Promise<RegisteredLearner[]> {
+  const body = asRecord(await request("/learners"), "learners");
+  return asArray(body.learners, "learners.learners").map((entry, index) =>
+    toRegisteredLearner(entry, `learners.learners[${index.toString()}]`),
+  );
+}
+
+export async function registerLearner(learner: {
+  code: string;
+  yearGroup: YearGroup;
+  classLabel: string;
+  note: string;
+}): Promise<RegisteredLearner> {
+  return toRegisteredLearner(
+    await request("/learners", {
+      method: "POST",
+      body: JSON.stringify({
+        code: learner.code,
+        year_group: learner.yearGroup,
+        class_label: learner.classLabel,
+        note: learner.note,
+      }),
+    }),
+    "learner",
+  );
+}
+
+export async function recordAttempts(
+  code: string,
+  concepts: readonly ConceptOutcomes[],
+): Promise<RecordAttemptsResult> {
+  const body = asRecord(
+    await request(`/learners/${encodeURIComponent(code)}/attempts`, {
+      method: "POST",
+      body: JSON.stringify({
+        concepts: concepts.map((entry) => ({
+          component_id: entry.componentId,
+          outcomes: entry.outcomes,
+        })),
+      }),
+    }),
+    "recorded",
+  );
+  return {
+    code: asString(body.code, "recorded.code"),
+    sessionId: asString(body.session_id, "recorded.session_id"),
+    recorded: asNumber(body.recorded, "recorded.recorded"),
+    correct: asNumber(body.correct, "recorded.correct"),
+    attempts: asArray(body.attempts, "recorded.attempts").map((item, index) => {
+      const path = `recorded.attempts[${index.toString()}]`;
+      const attempt = asRecord(item, path);
+      return {
+        componentId: asString(attempt.component_id, `${path}.component_id`),
+        ordinal: asNumber(attempt.ordinal, `${path}.ordinal`),
+        correct: asBoolean(attempt.correct, `${path}.correct`),
+        sessionId: asString(attempt.session_id, `${path}.session_id`),
+        recordedAt: asString(attempt.recorded_at, `${path}.recorded_at`),
+      };
+    }),
+  };
+}
+
+export async function fetchLearnerEvidence(code: string): Promise<LearnerEvidence> {
+  const body = asRecord(
+    await request(`/learners/${encodeURIComponent(code)}/evidence`),
+    "evidence",
+  );
+  return {
+    code: asString(body.code, "evidence.code"),
+    totalRecorded: asNumber(body.total_recorded, "evidence.total_recorded"),
+    totalUnseen: asNumber(body.total_unseen, "evidence.total_unseen"),
+    concepts: asArray(body.concepts, "evidence.concepts").map((item, index) => {
+      const path = `evidence.concepts[${index.toString()}]`;
+      const entry = asRecord(item, path);
+      return {
+        componentId: asString(entry.component_id, `${path}.component_id`),
+        recorded: asNumber(entry.recorded, `${path}.recorded`),
+        correct: asNumber(entry.correct, `${path}.correct`),
+        consumed: asNumber(entry.consumed, `${path}.consumed`),
+        unseen: asNumber(entry.unseen, `${path}.unseen`),
+      };
+    }),
+  };
+}
+
+export function toDiagnosis(value: unknown): Diagnosis {
+  const body = asRecord(value, "diagnosis");
+  return {
+    code: asString(body.code, "diagnosis.code"),
+    failedComponentId: asString(body.failed_component_id, "diagnosis.failed_component_id"),
+    haltReason: asOneOf(body.halt_reason, HALT_REASONS, "diagnosis.halt_reason"),
+    gapComponentId: asNullableString(body.gap_component_id, "diagnosis.gap_component_id"),
+    threshold: asNumber(body.threshold, "diagnosis.threshold"),
+    visited: asNumber(body.visited, "diagnosis.visited"),
+    probesServed: asNumber(body.probes_served, "diagnosis.probes_served"),
+    budgetExhausted: asBoolean(body.budget_exhausted, "diagnosis.budget_exhausted"),
+    weakVerdicts: asNumber(body.weak_verdicts, "diagnosis.weak_verdicts"),
+    gapIsWeak: asBoolean(body.gap_is_weak, "diagnosis.gap_is_weak"),
+    gapRestedOnEvidence: asBoolean(
+      body.gap_rested_on_evidence,
+      "diagnosis.gap_rested_on_evidence",
+    ),
+    unevidenced: asStringArray(body.unevidenced, "diagnosis.unevidenced"),
+    sessionId: asString(body.session_id, "diagnosis.session_id"),
+    banked: asBoolean(body.banked, "diagnosis.banked"),
+    steps: asArray(body.steps, "diagnosis.steps").map((item, index) => {
+      const path = `diagnosis.steps[${index.toString()}]`;
+      const step = asRecord(item, path);
+      return {
+        componentId: asString(step.component_id, `${path}.component_id`),
+        prior: asNumber(step.prior, `${path}.prior`),
+        posterior: asNumber(step.posterior, `${path}.posterior`),
+        mastered: asBoolean(step.mastered, `${path}.mastered`),
+        probesServed: asNumber(step.probes_served, `${path}.probes_served`),
+        evidence: asOneOf(step.evidence, EVIDENCE_SOURCES, `${path}.evidence`),
+        discriminability: asNumber(step.discriminability, `${path}.discriminability`),
+        weak: asBoolean(step.weak, `${path}.weak`),
+        ranOutOfEvidence: asBoolean(step.ran_out_of_evidence, `${path}.ran_out_of_evidence`),
+      };
+    }),
+  };
+}
+
+export async function diagnoseLearner(
+  code: string,
+  failedComponentId: string,
+  options: { budget?: number; dryRun?: boolean } = {},
+): Promise<Diagnosis> {
+  return toDiagnosis(
+    await request(`/learners/${encodeURIComponent(code)}/diagnose`, {
+      method: "POST",
+      body: JSON.stringify({
+        failed_component_id: failedComponentId,
+        budget: options.budget ?? 30,
+        dry_run: options.dryRun ?? false,
+      }),
+    }),
+  );
 }
 
 export async function createTrace(studentId: string, failedComponentId: string): Promise<Trace> {

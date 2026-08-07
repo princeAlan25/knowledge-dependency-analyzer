@@ -896,9 +896,108 @@ temperature zero, and free-tier models are revised and withdrawn without notice.
 sweep writes is what every later stage reads, so the thesis reports what was actually said
 rather than what the model would say today. See ADR-0009.
 
+### The learner register, and recording what a learner answered
+
+**What it does.** Enrols a learner under a code, takes the answers a teacher observed, and runs
+a diagnosis from them. Before this, the only learners in the system were the dataset's, and the
+only evidence was the Junyi problem log; there was no way to point the system at a real child.
+
+**Run it:** `#/enrol` to register, `#/record` to enter answers and diagnose.
+
+**No personal data, by construction.** A learner is a code the teacher assigned, a year group
+and a class label. There is no name column, no date of birth, no school and no contact field —
+not hidden, not optional, absent. The mapping from code to child stays in the teacher's own
+register.
+
+That is data minimisation under Law No. 058/2021 taken as a design constraint rather than
+written up afterwards, and it has a practical consequence worth stating: a learner's record can
+be put on a projector during a defence. A test asserts the field set, so a name cannot be added
+without a deliberate decision.
+
+**Recorded attempts are the bottom of the evidence stack.** Every posterior, the backward walk,
+the Concept Bank, the journey and every figure on the evaluation screen are derived. This table
+is the only thing in the system a human fills in directly.
+
+It is append-only. A correction is a further attempt, never an edit, because a record that could
+be revised after a posterior had been computed from it would make that posterior unreproducible
+and leave the journey explaining numbers that no longer follow from it.
+
+**The ordinal is load-bearing.** Each outcome carries its position in that learner's sequence at
+that concept, counted from zero and continuing across sittings. The diagnostic replays attempts
+in order and skips those earlier sessions consumed; an ordinal that restarted per session would
+feed the same evidence in twice. The arithmetic would stay correct while its inputs stopped
+being independent — confidence tightening on evidence that never existed. A unique constraint on
+`(learner_code, component_id, ordinal)` is the backstop.
+
+**No second code path.** Recorded attempts are handed to the same `ReplayProbeSource` the
+dataset-backed sessions use. A learner whose evidence a teacher typed in and one whose evidence
+came from the problem log are indistinguishable to everything downstream, so there is nothing to
+keep in step.
+
+**Two collisions the register refuses.** A code already registered, and — less obviously — a
+code the dataset already answers to. Junyi learners hold Concept Bank entries without ever
+having been registered. Registering `131169` would merge a real child's evidence with a dataset
+learner's in the same rows, and nothing would raise: the posteriors would simply stop being
+about either of them. Both are refused with 409 and the reason.
+
+**A diagnosis says whether it rested on anything.** This matters more than it sounds. The walk
+halts on the first concept below threshold whose own prerequisites are above it. Where nothing
+has been recorded at that concept, its posterior is the population prior — what an average
+learner scores, presented in a report about a named child.
+
+The tracer is not wrong to stop there; with no evidence it has nothing better. But the response
+carries `gap_rested_on_evidence` and the screen says so in a warning, alongside `unevidenced`:
+the concepts the walk needed an answer at and had none. That turns a misleading result into an
+actionable one — record something at these and run it again.
+
+A real run made the point. A learner with eleven recorded answers on radicals, asked about
+`solving_quadratics_by_factoring`, produced a walk of 17 concepts of which **16 had nothing
+recorded**, halting on `combining_like_terms_1` at its population prior. Without that flag a
+teacher would read it as a measurement.
+
+**A bug this found.** Recording against a concept outside the graph left the foreign key to
+catch it, which surfaced as an `IntegrityError` and a 500 with a database traceback. A teacher
+mistyping a concept name is the ordinary case, not an exceptional one; concepts are now checked
+before the write and the whole sitting is refused if any is unknown. Partial acceptance would be
+worse — a teacher who mistyped the third of five would have the first two recorded, retype
+everything, and silently double them.
+
+**Slice boundaries.** `features/learners` reaches no other slice at all, enforced by a contract
+as strict as `evaluation_results`. A diagnosis needs the graph, the fitted parameters and the
+Concept Bank; rather than reach for them, the slice declares the shape of an answer and a
+Protocol that produces one, and the composition root supplies the implementation. `lint-imports`
+caught a test of mine importing `api/errors` and was right to — the HTTP mapping is now tested
+in the layer that owns it.
+
+### The evaluation screen
+
+**What it does.** Serves the contents of `evaluation/results/` at `#/evaluation`, so the
+measured results can be read without opening a JSON file, and so every figure arrives attached
+to the run that produced it.
+
+**Why it is read-only.** There is no button to start a study. A run is a long seeded job whose
+configuration is part of its own record; one triggered from a browser would produce a number
+with nothing behind it, which is exactly what the project's integrity rule exists to prevent.
+
+**It computes nothing.** Every figure is a field in an artifact. A metric an artifact does not
+contain is absent rather than defaulted, because a zero on screen reads as a measurement. The
+per-budget verdict breakdown is the clearest case: the earlier sweep recorded verdict counts and
+the later one recorded the gap's fitted parameters, and neither is filled in for the other.
+
+**One unreadable file does not take the page down.** The results directory accumulates over a
+project, and a screen that returned 500 because a stale artifact has a field the schema has
+since renamed is a screen nobody trusts during a defense. Anything unusable is named with its
+reason beside what did load.
+
+**No database.** The slice reads files and nothing else, so this screen works with Postgres
+down — which also means the study results survive a demo whose database will not start.
+
+The reasoning behind the two charts, and the design and provenance rules the screen follows,
+are under [Evaluation](#evaluation).
+
 ### Not yet built
 
-The student practice flow (Phase 7), and the review screen and persistence for Phase 8.
+The student practice flow, which is the other half of Phase 7.
 
 ## Evaluation
 
@@ -1088,6 +1187,49 @@ individual component.
 
 The usability instrument (System Usability Scale, 5–8 participants) and the expert review of
 the bootstrapped CBC DAG arrive with Phase 9.
+
+### Reading the results on screen
+
+The results above are also served at `#/evaluation`, read back from the same artifacts in
+`evaluation/results/`.
+
+The screen computes nothing. Every figure it shows is a field in a file on disk, and any
+figure an artifact does not contain is absent rather than defaulted — a metric filled in with
+a zero would look measured. A study with no artifact says it has not been measured and gives
+the command that would measure it, which is why usability appears on the page as an explicit
+gap rather than being left off it.
+
+There is no button to start a run. A study is a long seeded job whose configuration is part of
+its own record; one triggered from a browser would produce a number with nothing behind it.
+Runs happen in a terminal, and the page shows what they left.
+
+Each result carries the run that produced it: the commit, the seed, the dataset checksums, the
+duration, and the artifact filename. A run whose commit ends `-dirty` is called out on the face
+of the result, because the code that produced it is not the code that commit holds, and it
+therefore cannot be reproduced from the SHA it names. Both gap-localisation artifacts currently
+on disk are in that state; see the note under study 2.
+
+Every artifact is shown, not just the newest per study. The two gap-localisation runs answer
+different questions — one sweeps the mastery threshold, the other sweeps the probe budget more
+deeply — and reducing the study to its most recent file would silently discard the other.
+
+Two charts carry the results, and both are single-hue by construction:
+
+- **Per-component AUC distribution.** The headline is one number over 527 separate fits, and
+  the first question it invites is how many concepts sit near chance. A histogram answers that
+  directly. Binning happens in the browser so the bucket width stays a presentation choice; the
+  count in each bar is a count of rows in the artifact.
+- **Exact-gap rate against probe budget.** Small multiples, one panel per threshold, rather
+  than five lines in one plot. The emphasis form — one series coloured, the rest grey — was
+  rejected after running the palette validator: four grey lines cannot be told apart, so series
+  identity would have rested on nothing. One panel per threshold gives each panel a single
+  series, which needs no legend at all, and a shared y-scale is what makes the panels
+  comparable. The shaded band is the Wilson interval; at 200 simulated learners a 1% rate rests
+  on two successes, and a bare line invites reading differences the data cannot support.
+
+The endpoint is `GET /api/v1/evaluation/studies`. It reads the directory on every request, so a
+run finished in a terminal appears on a page refresh, and it touches no database — the
+evaluation screen works with Postgres down.
 
 ## Data and privacy
 

@@ -7,6 +7,9 @@ from kda.api.dependencies import (
     get_bank_reader,
     get_curriculum_repository,
     get_graph,
+    get_known_components,
+    get_learner_repository,
+    get_reserved_codes,
     get_tracer_factory,
 )
 from kda.api.main import create_app
@@ -14,6 +17,7 @@ from kda.domain import KnowledgeComponentId, Probability
 from kda.features.backward_tracing import BackwardTracer, Evidence, MasteryEvidence
 from kda.features.concept_bank import ConceptBankEntry
 from kda.features.knowledge_graph import PrerequisiteEdge, PrerequisiteGraph
+from kda.features.learners import Learner
 
 THRESHOLD = Probability(0.95)
 
@@ -75,7 +79,108 @@ def client() -> TestClient:
         lambda student_id: BANK if student_id == "s1" else {}
     )
     app.dependency_overrides[get_curriculum_repository] = lambda: EmptyCurriculumRepository()
+    # One instance across the whole fixture, not one per request: a duplicate registration is
+    # only a duplicate if the first one is still there.
+    register = InMemoryLearnerRepository()
+    app.dependency_overrides[get_learner_repository] = lambda: register
+    app.dependency_overrides[get_reserved_codes] = lambda: frozenset({"131169"})
+    app.dependency_overrides[get_known_components] = lambda: frozenset({"a", "b", "c"})
     return TestClient(app)
+
+
+class InMemoryLearnerRepository:
+    """Enough of the register to exercise the error mapping without a database."""
+
+    def __init__(self) -> None:
+        self.learners: dict[str, Learner] = {}
+
+    def register(self, learner: Learner) -> None:
+        self.learners[learner.code] = learner
+
+    def find(self, code: str) -> Learner | None:
+        return self.learners.get(code)
+
+    def all_learners(self) -> tuple[Learner, ...]:
+        return tuple(self.learners.values())
+
+    def record(self, code: str, session_id: str, outcomes: object) -> tuple[()]:
+        del code, session_id, outcomes
+        return ()
+
+    def attempts_for(self, code: str) -> tuple[()]:
+        del code
+        return ()
+
+    def responses_for(self, code: str) -> dict[tuple[str, KnowledgeComponentId], list[bool]]:
+        del code
+        return {}
+
+
+def _register(client: TestClient, code: str = "RP-S1-001") -> None:
+    client.post("/api/v1/learners", json={"code": code, "year_group": "S1"})
+
+
+class TestLearnerErrorMapping:
+    """Domain errors to status codes. The slice raises; this layer decides what each means."""
+
+    def test_a_duplicate_code_is_409_not_422(self, client: TestClient) -> None:
+        """The request is valid; the conflict is with the current state of the system."""
+        _register(client)
+
+        response = client.post("/api/v1/learners", json={"code": "RP-S1-001", "year_group": "S1"})
+
+        assert response.status_code == 409
+        assert response.json()["title"] == "learner_code_in_use"
+
+    def test_a_code_the_dataset_already_holds_is_409(self, client: TestClient) -> None:
+        response = client.post("/api/v1/learners", json={"code": "131169", "year_group": "S1"})
+
+        assert response.status_code == 409
+        assert "from the dataset" in response.json()["detail"]
+
+    def test_a_malformed_code_is_422(self, client: TestClient) -> None:
+        response = client.post("/api/v1/learners", json={"code": "RP S1", "year_group": "S1"})
+
+        assert response.status_code == 422
+        assert response.json()["title"] == "invalid_learner_code"
+
+    def test_an_unknown_learner_is_404(self, client: TestClient) -> None:
+        response = client.post(
+            "/api/v1/learners/RP-S1-404/attempts",
+            json={"concepts": [{"component_id": "a", "outcomes": [True]}]},
+        )
+
+        assert response.status_code == 404
+        assert response.json()["title"] == "unknown_learner"
+
+    def test_a_concept_outside_the_graph_is_404_not_a_500(self, client: TestClient) -> None:
+        """Left to the foreign key this would surface as an IntegrityError and a traceback."""
+        _register(client)
+
+        response = client.post(
+            "/api/v1/learners/RP-S1-001/attempts",
+            json={"concepts": [{"component_id": "not_a_concept", "outcomes": [True]}]},
+        )
+
+        assert response.status_code == 404
+        assert response.json()["title"] == "unknown_component"
+        assert "not_a_concept" in response.json()["detail"]
+
+    def test_registering_returns_201_and_no_personal_data(self, client: TestClient) -> None:
+        response = client.post(
+            "/api/v1/learners",
+            json={"code": "RP-S1-002", "year_group": "S2", "class_label": "2B"},
+        )
+
+        assert response.status_code == 201
+        body = response.json()
+        assert body == {
+            "code": "RP-S1-002",
+            "year_group": "S2",
+            "class_label": "2B",
+            "note": "",
+            "registered_at": body["registered_at"],
+        }
 
 
 def test_a_trace_returns_the_gap_and_its_reasoning(client: TestClient) -> None:

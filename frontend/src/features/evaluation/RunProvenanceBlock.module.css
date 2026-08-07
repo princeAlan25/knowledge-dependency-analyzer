@@ -1,0 +1,72 @@
+.block {
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+  padding: 0.85rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface-sunken);
+  min-width: 0;
+}
+
+/* Warning wears an icon and a label as well as its colour: on the light surface the token
+   sits below 3:1, so the colour never carries the meaning alone. */
+.dirty {
+  margin: 0;
+  display: flex;
+  gap: 0.55rem;
+  align-items: flex-start;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid color-mix(in srgb, var(--warning) 40%, transparent);
+  border-left: 3px solid var(--warning);
+  border-radius: var(--radius-sm);
+  background: var(--warning-soft);
+  color: var(--warning-ink);
+  font-size: 0.8rem;
+  line-height: 1.5;
+}
+
+.grid {
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  gap: 0.7rem 1.1rem;
+  min-width: 0;
+}
+
+.grid div {
+  min-width: 0;
+}
+
+.grid dt {
+  font-size: 0.7rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+  margin-bottom: 0.15rem;
+}
+
+.grid dd {
+  margin: 0;
+  font-size: 0.83rem;
+  color: var(--ink-secondary);
+  overflow-wrap: anywhere;
+}
+
+.mono {
+  font-family: var(--mono);
+  font-size: 0.78rem !important;
+}
+
+.hashes {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem 1.1rem;
+  font-size: 0.72rem;
+  color: var(--ink-muted);
+}
+
+.hashes code {
+  font-family: var(--mono);
+}

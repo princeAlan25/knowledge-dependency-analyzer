@@ -40,6 +40,7 @@ export const GLOSSARY = {
     "How often the teacher accepted what the model suggested. With one teacher this is the whole result; it says nothing about whether two teachers would agree with each other.",
   kappa:
     "Agreement between two teachers, corrected for how often they would have agreed by chance. High raw agreement with low kappa means they both said the same thing to nearly everything, which confirms little.",
+  auc: "The chance that a question the learner got right was given a higher predicted probability than one they got wrong. 0.50 means the model is no better than a coin flip; 1.00 would be perfect.",
 } as const;
 
 export type Term = keyof typeof GLOSSARY;

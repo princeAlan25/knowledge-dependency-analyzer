@@ -15,6 +15,7 @@ from kda.features.curriculum_authoring import models as curriculum_models  # noq
 # which then writes a migration dropping its tables. curriculum_authoring was missing here
 # until 2026-08-03 and the next autogenerate duly proposed dropping all four of its tables.
 from kda.features.knowledge_graph import models as knowledge_graph_models  # noqa: F401
+from kda.features.learners import models as learners_models  # noqa: F401
 from kda.features.mastery import models as mastery_models  # noqa: F401
 from kda.platform.config import get_settings
 from kda.platform.database import Base
