@@ -41,6 +41,77 @@ dashboard redesign, the learner profile, and the evaluation screen.
 The sections below record each phase as it landed, newest first. They are a log rather than a
 plan; the plan is *Next 3 actions* at the end.
 
+## The input screens redesigned, 2026-08-07
+
+Both entry screens rebuilt. The existing token system was applied rather than extended - no new
+hues, because the categorical palette is CVD-validated and adding one would break that. The work
+went into information design instead. **411 backend passed, 98 frontend passed.**
+
+**Decisions taken**
+
+- **The privacy claim is shown, not asserted.** The enrol form is paired with a live record card
+  that fills in as you type, listing what is stored and, beneath it, the six fields that are not
+  - struck through and named. By the time someone presses Add they have watched the whole record
+  being built and can see there is no room in it for a name.
+- **Recording is a numbered flow, not a page of forms.** The steps are genuinely ordered: you
+  cannot record for nobody, and cannot diagnose from nothing. The numbers encode that dependency
+  rather than decorating it, and steps that are not yet reachable are dimmed.
+- **A sticky context bar holds who you are recording for**, because the one thing that must never
+  be in doubt while typing twenty answers is whose they are.
+- **Keyboard-first answer entry.** `R` and `W` mark the concept last touched, so a teacher
+  reading off a worksheet keeps their eyes on the paper.
+- **`MarkRangeGauge`**: the range drawn on a track against the threshold. Single hue, no legend,
+  the threshold dashed in ink as a reference rule; status is carried by the surrounding chip and
+  stripe so the chart's colour never says "problem" on its own.
+
+**A contradiction the live check caught**
+
+The gauge originally captioned itself from one fact - whether the range crosses the mastery
+line. Checking it against real data showed 3 of 8 spans 12% to 94%: it never reaches the
+threshold, so the caption read "enough to place the learner" directly beneath a chip reading
+"Cannot settle it". Two opposite statements on one screen. Crossing the line and being narrow
+enough to be useful are different questions; the caption now answers both, and a test covers the
+case that exposed it.
+
+## Marks, 2026-08-07
+
+Teachers write "8 out of 10", not ten right/wrong taps, so `#/record` now takes a mark. Table
+`learner_mark`, column `learner_attempt.order_observed`, migration `c7e2d4a91f36`, verified to
+reverse and reapply. **411 backend passed, 91 frontend passed**, 10 contracts kept.
+
+**The finding that shaped the design.** A mark records how many answers were right and never
+the order, and BKT weighs later answers more heavily than earlier ones. Measured on this
+system's own fitted parameters, a mark of 5 of 10 on `simplifying_radicals` is consistent with a
+posterior anywhere from **16.3% to 90.2%**; 3 of 8 on `multiplying_radicals` spans **11.6% to
+93.8%**. A middling mark cannot settle mastery at all. A high mark can — 8 of 10 spans 99.7% to
+99.8%, because it reaches the ceiling whichever way the answers fell.
+
+**Decisions taken**
+
+- **Check before saving, not after.** A dry run returns the range; when the spread exceeds a
+  third of the scale the screen says the mark cannot settle it and offers answer-by-answer entry
+  instead. A warning after the write would be too late to act on.
+- **Derived outcomes spread the right answers evenly**, assuming neither decline nor
+  improvement. Bunching at either end is the most optimistic or most pessimistic reading, and
+  picking one would commit the system silently.
+- **Derived attempts carry `order_observed = false`**, so a sequence nobody witnessed can never
+  later be mistaken for one that was.
+- **The mark is kept as written beside the derived answers.** 7 of 10 and 14 of 20 expand
+  differently and would read identically if recovered from the attempts.
+
+**Two claims a property test disproved**
+
+- An earlier version asserted correct-answers-first always gives the lowest posterior.
+  `hypothesis` found the exception within sixty examples: at guess and slip near zero an answer
+  becomes conclusive, a contradicting observation is impossible under the model and freezes the
+  posterior, and the order reverses. The production code had that assumption baked in and would
+  have labelled such a concept's bounds backwards. It now takes min and max of the two.
+- A second version asserted the bunched pair brackets every interleaving universally. It does
+  not, at near-zero rates. The property test is now bounded to the band real fits occupy: across
+  527 fitted components the smallest guess is 0.0059 and the smallest slip 0.0081, so the tested
+  band strictly contains the operating one. Stated as a measured restriction rather than a
+  proof.
+
 ## The learner register and recorded attempts, 2026-08-07
 
 Until now a real learner could not enter the system. The only learners were the dataset's and

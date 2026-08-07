@@ -8,8 +8,10 @@ from kda.features.learners.learner import (
     MAX_NOTE_LENGTH,
     Learner,
     RecordedAttempt,
+    RecordedMark,
     YearGroup,
 )
+from kda.features.learners.marks import MAX_OUT_OF
 
 
 class RegisterLearnerRequest(BaseModel):
@@ -98,6 +100,83 @@ class RecordAttemptsResponse(BaseModel):
     recorded: int
     correct: int
     attempts: list[RecordedAttemptResponse]
+
+
+class MarkRequest(BaseModel):
+    component_id: str = Field(min_length=1, max_length=128)
+    score: int = Field(ge=0, description="How many they got right")
+    out_of: int = Field(ge=1, le=MAX_OUT_OF, description="How many were asked")
+
+
+class RecordMarksRequest(BaseModel):
+    marks: list[MarkRequest] = Field(min_length=1)
+    dry_run: bool = Field(
+        default=False,
+        description=(
+            "Work out what each mark would imply and write nothing. Use this to show a teacher "
+            "the range a mark could mean before they commit to it."
+        ),
+    )
+
+
+class MarkBoundsResponse(BaseModel):
+    """What a mark could mean, and what the system will take it to mean.
+
+    A mark records how many answers were right, never the order. Bayesian Knowledge Tracing
+    weighs later answers more heavily than earlier ones, so the same mark can imply very
+    different estimates: on this system's mean fitted parameters, 5 out of 10 spans 0.18 to
+    0.98. The bounds are reported rather than the assumption being made quietly.
+    """
+
+    component_id: str
+    score: int
+    out_of: int
+    lowest: float = Field(description="If every right answer came first")
+    highest: float = Field(description="If every right answer came last")
+    assumed: float = Field(
+        description="What the system will use: the right answers spread evenly through the set"
+    )
+    spread: float
+    too_ambiguous: bool = Field(
+        description=(
+            "The order matters more than the mark does. Ask the teacher to enter the answers "
+            "in order instead of accepting this reading."
+        )
+    )
+
+
+class RecordMarksResponse(BaseModel):
+    code: str
+    session_id: str
+    marks_recorded: int
+    attempts_derived: int
+    banked: bool = Field(description="False on a dry run, when nothing was written")
+    bounds: list[MarkBoundsResponse]
+
+
+class RecordedMarkResponse(BaseModel):
+    component_id: str
+    score: int
+    out_of: int
+    percentage: float
+    session_id: str
+    recorded_at: datetime
+
+    @classmethod
+    def of(cls, mark: RecordedMark) -> "RecordedMarkResponse":
+        return cls(
+            component_id=str(mark.component),
+            score=mark.score,
+            out_of=mark.out_of,
+            percentage=mark.fraction * 100,
+            session_id=mark.session_id,
+            recorded_at=mark.recorded_at,
+        )
+
+
+class LearnerMarksResponse(BaseModel):
+    code: str
+    marks: list[RecordedMarkResponse]
 
 
 class EvidenceSummaryResponse(BaseModel):

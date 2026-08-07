@@ -12,6 +12,7 @@ from fastapi import APIRouter, Depends, status
 from kda.domain import KnowledgeComponentId
 from kda.features.learners.diagnosis import DiagnosisRunner, EvidenceReader
 from kda.features.learners.learner import ConceptOutcomes
+from kda.features.learners.marks import Mark, MarkBounds, MarkBoundsReader
 from kda.features.learners.repository import LearnerRepository
 from kda.features.learners.schemas import (
     ConceptVerdictResponse,
@@ -20,16 +21,39 @@ from kda.features.learners.schemas import (
     EvidenceSummaryResponse,
     LearnerEvidenceResponse,
     LearnerListResponse,
+    LearnerMarksResponse,
     LearnerResponse,
+    MarkBoundsResponse,
     RecordAttemptsRequest,
     RecordAttemptsResponse,
     RecordedAttemptResponse,
+    RecordedMarkResponse,
+    RecordMarksRequest,
+    RecordMarksResponse,
     RegisterLearnerRequest,
 )
-from kda.features.learners.service import record_outcomes, register, require_learner
+from kda.features.learners.service import (
+    record_marks,
+    record_outcomes,
+    register,
+    require_learner,
+)
 
 RepositoryProvider = Callable[[], Iterator[LearnerRepository]]
 CodeSetProvider = Callable[[], frozenset[str]]
+
+
+def _bounds_response(bounds: MarkBounds) -> MarkBoundsResponse:
+    return MarkBoundsResponse(
+        component_id=bounds.component,
+        score=bounds.score,
+        out_of=bounds.out_of,
+        lowest=bounds.lowest,
+        highest=bounds.highest,
+        assumed=bounds.assumed,
+        spread=bounds.spread,
+        too_ambiguous=bounds.too_ambiguous,
+    )
 
 
 def build_router(
@@ -38,6 +62,7 @@ def build_router(
     known_components: CodeSetProvider,
     run_diagnosis: DiagnosisRunner,
     read_evidence: EvidenceReader,
+    read_mark_bounds: MarkBoundsReader,
 ) -> APIRouter:
     router = APIRouter(prefix="/learners", tags=["learners"])
 
@@ -127,6 +152,82 @@ def build_router(
             recorded=len(written),
             correct=sum(1 for attempt in written if attempt.correct),
             attempts=[RecordedAttemptResponse.of(attempt) for attempt in written],
+        )
+
+    @router.post(
+        "/{code}/marks",
+        response_model=RecordMarksResponse,
+        status_code=status.HTTP_201_CREATED,
+        summary="Record a score out of a total, and what it implies about mastery",
+        responses={
+            404: {"description": "unknown learner, or a concept not in the graph"},
+            422: {"description": "a score that is impossible out of its total"},
+        },
+    )
+    def record_marks_for(
+        code: str,
+        request: RecordMarksRequest,
+        repository: Annotated[LearnerRepository, Depends(repository_provider)],
+    ) -> RecordMarksResponse:
+        """Marks are how a teacher already writes scores down, so marks go in.
+
+        What comes back is not only a confirmation. A mark records how many answers were right
+        and never the order, and the estimate depends on the order more than most people
+        expect, so the response carries the range the mark could imply. On a dry run nothing
+        is written and only that range comes back, which is what lets a screen warn before a
+        teacher commits to a reading the mark does not support.
+        """
+        learner = require_learner(repository, code)
+        marks = [
+            Mark(
+                component=KnowledgeComponentId(entry.component_id),
+                score=entry.score,
+                out_of=entry.out_of,
+            )
+            for entry in request.marks
+        ]
+        bounds = read_mark_bounds(learner.code, marks)
+
+        if request.dry_run:
+            return RecordMarksResponse(
+                code=learner.code,
+                session_id="",
+                marks_recorded=0,
+                attempts_derived=0,
+                banked=False,
+                bounds=[_bounds_response(entry) for entry in bounds],
+            )
+
+        session_id, written = record_marks(
+            repository,
+            code=learner.code,
+            marks=marks,
+            known_components=known_components(),
+        )
+        return RecordMarksResponse(
+            code=learner.code,
+            session_id=session_id,
+            marks_recorded=len(marks),
+            attempts_derived=len(written),
+            banked=True,
+            bounds=[_bounds_response(entry) for entry in bounds],
+        )
+
+    @router.get(
+        "/{code}/marks",
+        response_model=LearnerMarksResponse,
+        status_code=status.HTTP_200_OK,
+        summary="Every mark recorded for this learner, as it was written",
+        responses={404: {"description": "no learner is registered under this code"}},
+    )
+    def read_marks(
+        code: str,
+        repository: Annotated[LearnerRepository, Depends(repository_provider)],
+    ) -> LearnerMarksResponse:
+        learner = require_learner(repository, code)
+        return LearnerMarksResponse(
+            code=learner.code,
+            marks=[RecordedMarkResponse.of(mark) for mark in repository.marks_for(learner.code)],
         )
 
     @router.get(

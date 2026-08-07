@@ -1,22 +1,27 @@
 /**
  * Where a learner enters the system.
  *
- * The form asks for a code, a year and a class, and nothing else. There is no name field, no
- * date of birth and no school, because the system computes over none of them and a field that
- * exists will eventually be filled in. The screen says so plainly rather than leaving a
- * teacher to wonder what was left out by accident.
+ * The design problem here is not the form — four fields is not hard. It is trust. A teacher is
+ * being asked to put a child into a computer, and the honest answer to "what are you keeping
+ * about them" is "almost nothing". Saying that in a paragraph is weak; showing it is not.
+ *
+ * So the form is paired with a live record card that fills in as they type, listing what is
+ * stored and, beneath it, what is not. The absent fields are named explicitly. By the time
+ * someone presses Add, they have watched the whole record being built and can see there is no
+ * room in it for a name.
  */
 
 import { type FormEvent, useEffect, useState } from "react";
 
 import { fetchRegisteredLearners, registerLearner } from "@shared/api/client";
 import type { RegisteredLearner, YearGroup } from "@shared/api/contracts";
+import { cx } from "@shared/lib/cx";
 import { Card } from "@shared/ui/Card";
-import { StatTile } from "@shared/ui/StatTile";
 
 import styles from "./EnrolPage.module.css";
 
 const YEARS: readonly YearGroup[] = ["S1", "S2", "S3"];
+const NEVER_STORED = ["Name", "Date of birth", "School", "Guardian", "Address", "Phone"];
 
 export function EnrolPage() {
   const [learners, setLearners] = useState<readonly RegisteredLearner[]>([]);
@@ -42,9 +47,13 @@ export function EnrolPage() {
     };
   }, []);
 
+  const trimmed = code.trim();
+  const hasSpace = trimmed.includes(" ");
+  const ready = trimmed !== "" && !hasSpace && !saving;
+
   async function submit(event: FormEvent) {
     event.preventDefault();
-    if (code.trim() === "" || saving) return;
+    if (!ready) return;
     setSaving(true);
     setError(null);
     try {
@@ -55,7 +64,7 @@ export function EnrolPage() {
       setClassLabel("");
       setNote("");
     } catch (cause: unknown) {
-      setError(cause instanceof Error ? cause.message : "Could not register that learner");
+      setError(cause instanceof Error ? cause.message : "Could not add that learner");
       setJustAdded(null);
     } finally {
       setSaving(false);
@@ -64,131 +73,187 @@ export function EnrolPage() {
 
   const byYear = YEARS.map((year) => ({
     year,
-    count: learners.filter((learner) => learner.yearGroup === year).length,
-  }));
+    members: learners.filter((learner) => learner.yearGroup === year),
+  })).filter((group) => group.members.length > 0);
 
   return (
     <div className={styles.page}>
+      <div className={styles.split}>
+        <Card title="Add a learner" subtitle="Four fields, none of which identify them">
+          <form className={styles.form} onSubmit={(event) => void submit(event)}>
+            <label className={styles.field}>
+              <span className={styles.label}>Learner code</span>
+              <input
+                className={cx(styles.input, styles.codeInput, hasSpace && styles.inputBad)}
+                value={code}
+                onChange={(event) => {
+                  setCode(event.target.value);
+                }}
+                placeholder="RP-S1-001"
+                aria-invalid={hasSpace}
+                autoFocus
+              />
+              <span className={cx(styles.help, hasSpace && styles.helpBad)}>
+                {hasSpace
+                  ? "No spaces — a stray space is invisible and makes a second learner."
+                  : "Whatever your own register calls them."}
+              </span>
+            </label>
+
+            <fieldset className={styles.years}>
+              <legend className={styles.label}>Year</legend>
+              <div className={styles.segmented}>
+                {YEARS.map((year) => (
+                  <button
+                    key={year}
+                    type="button"
+                    className={cx(styles.segment, yearGroup === year && styles.segmentOn)}
+                    aria-pressed={yearGroup === year}
+                    onClick={() => {
+                      setYearGroup(year);
+                    }}
+                  >
+                    {year}
+                  </button>
+                ))}
+              </div>
+            </fieldset>
+
+            <label className={styles.field}>
+              <span className={styles.label}>
+                Class <span className={styles.optional}>optional</span>
+              </span>
+              <input
+                className={styles.input}
+                value={classLabel}
+                onChange={(event) => {
+                  setClassLabel(event.target.value);
+                }}
+                placeholder="1A"
+              />
+            </label>
+
+            <label className={styles.field}>
+              <span className={styles.label}>
+                Note <span className={styles.optional}>optional</span>
+              </span>
+              <input
+                className={styles.input}
+                value={note}
+                onChange={(event) => {
+                  setNote(event.target.value);
+                }}
+                placeholder="Joined mid-term"
+              />
+              <span className={styles.help}>
+                Anything useful that would not identify them to a stranger.
+              </span>
+            </label>
+
+            <button className={styles.primary} type="submit" disabled={!ready}>
+              {saving ? "Adding…" : "Add learner"}
+            </button>
+          </form>
+
+          {error !== null ? (
+            <p className={styles.error} role="alert">
+              {error}
+            </p>
+          ) : null}
+          {justAdded !== null && error === null ? (
+            <p className={styles.added}>
+              <span aria-hidden="true">✓</span>
+              <span>
+                <strong>{justAdded}</strong> added. Record what they answered on the Record
+                answers screen.
+              </span>
+            </p>
+          ) : null}
+        </Card>
+
+        {/* The privacy claim, shown rather than asserted. */}
+        <aside className={styles.record} aria-label="What will be stored">
+          <p className={styles.recordHeading}>The whole record</p>
+          <dl className={styles.recordFields}>
+            <div>
+              <dt>Code</dt>
+              <dd className={cx(styles.recordValue, trimmed === "" && styles.recordEmpty)}>
+                {trimmed === "" ? "—" : trimmed}
+              </dd>
+            </div>
+            <div>
+              <dt>Year</dt>
+              <dd className={styles.recordValue}>{yearGroup}</dd>
+            </div>
+            <div>
+              <dt>Class</dt>
+              <dd className={cx(styles.recordValue, classLabel === "" && styles.recordEmpty)}>
+                {classLabel === "" ? "—" : classLabel}
+              </dd>
+            </div>
+            <div>
+              <dt>Note</dt>
+              <dd className={cx(styles.recordValue, note === "" && styles.recordEmpty)}>
+                {note === "" ? "—" : note}
+              </dd>
+            </div>
+            <div>
+              <dt>Added</dt>
+              <dd className={styles.recordValue}>today</dd>
+            </div>
+          </dl>
+
+          <p className={styles.recordHeading}>Never stored</p>
+          <ul className={styles.never}>
+            {NEVER_STORED.map((field) => (
+              <li key={field}>
+                <span aria-hidden="true">✕</span> {field}
+              </li>
+            ))}
+          </ul>
+          <p className={styles.lawNote}>
+            There is no field for any of these — not hidden, not optional, absent. Which child a
+            code belongs to stays in your own register. That is what Rwanda&rsquo;s Law No.
+            058/2021 means by collecting no more than the purpose needs.
+          </p>
+        </aside>
+      </div>
+
       <Card
-        title="Add a learner"
-        subtitle="A code you choose, and the class they are in. Nothing that identifies them."
+        title="Registered learners"
+        subtitle={
+          learners.length === 1 ? "1 on file" : `${learners.length.toString()} on file`
+        }
       >
-        <form className={styles.form} onSubmit={(event) => void submit(event)}>
-          <label className={styles.field}>
-            <span>Learner code</span>
-            <input
-              value={code}
-              onChange={(event) => {
-                setCode(event.target.value);
-              }}
-              placeholder="e.g. RP-S1-001"
-              required
-              autoFocus
-            />
-            <small>No spaces. This is how the system will refer to them everywhere.</small>
-          </label>
-
-          <label className={styles.field}>
-            <span>Year</span>
-            <select
-              value={yearGroup}
-              onChange={(event) => {
-                setYearGroup(event.target.value as YearGroup);
-              }}
-            >
-              {YEARS.map((year) => (
-                <option key={year} value={year}>
-                  {year}
-                </option>
-              ))}
-            </select>
-          </label>
-
-          <label className={styles.field}>
-            <span>Class</span>
-            <input
-              value={classLabel}
-              onChange={(event) => {
-                setClassLabel(event.target.value);
-              }}
-              placeholder="e.g. 1A"
-            />
-            <small>Optional.</small>
-          </label>
-
-          <label className={styles.fieldWide}>
-            <span>Note</span>
-            <input
-              value={note}
-              onChange={(event) => {
-                setNote(event.target.value);
-              }}
-              placeholder="e.g. joined mid-term"
-            />
-            <small>Optional. Do not put anything here that would identify the learner.</small>
-          </label>
-
-          <button className={styles.primary} type="submit" disabled={code.trim() === "" || saving}>
-            {saving ? "Adding…" : "Add learner"}
-          </button>
-        </form>
-
-        {error !== null ? <p className={styles.error}>{error}</p> : null}
-        {justAdded !== null && error === null ? (
-          <p className={styles.added}>
-            <span aria-hidden="true">✓</span> {justAdded} added. Record what they answered on the
-            next screen.
-          </p>
-        ) : null}
-
-        <div className={styles.privacy}>
-          <h3>What is kept, and what is not</h3>
-          <p>
-            <strong>Kept:</strong> the code you chose, the year, the class, the note, and the
-            date. <strong>Not kept:</strong> name, date of birth, school, or any contact detail.
-          </p>
-          <p>
-            The link between a code and a child stays in your own register and never reaches
-            this system. That is deliberate: it means a learner&rsquo;s record can be shown on a
-            projector, and it is what Rwanda&rsquo;s Law No. 058/2021 asks for when it says to
-            collect no more than the purpose needs.
-          </p>
-        </div>
-      </Card>
-
-      <Card title="Registered learners" subtitle={`${learners.length.toString()} on file`}>
         {learners.length === 0 ? (
           <p className={styles.empty}>
-            Nobody registered yet. Add the first above; the learners already in the system come
-            from the Junyi dataset and are not part of this register.
+            Nobody registered yet. The learners already in the system come from the Junyi
+            dataset and are not part of this register.
           </p>
         ) : (
-          <>
-            <div className={styles.tiles}>
-              {byYear.map((entry) => (
-                <StatTile
-                  key={entry.year}
-                  label={`Year ${entry.year}`}
-                  value={entry.count.toString()}
-                  note={entry.count === 1 ? "learner" : "learners"}
-                />
-              ))}
-            </div>
-            <ul className={styles.list}>
-              {learners.map((learner) => (
-                <li key={learner.code}>
-                  <span className={styles.code}>{learner.code}</span>
-                  <span className={styles.where}>
-                    {learner.yearGroup}
-                    {learner.classLabel !== "" ? ` · ${learner.classLabel}` : ""}
-                  </span>
-                  {learner.note !== "" ? (
-                    <span className={styles.note}>{learner.note}</span>
-                  ) : null}
-                </li>
-              ))}
-            </ul>
-          </>
+          <div className={styles.groups}>
+            {byYear.map((group) => (
+              <section key={group.year} className={styles.group}>
+                <h3 className={styles.groupHeading}>
+                  {group.year}
+                  <span className={styles.groupCount}>{group.members.length}</span>
+                </h3>
+                <ul className={styles.list}>
+                  {group.members.map((learner) => (
+                    <li key={learner.code} className={styles.row}>
+                      <span className={styles.rowCode}>{learner.code}</span>
+                      {learner.classLabel !== "" ? (
+                        <span className={styles.chip}>{learner.classLabel}</span>
+                      ) : null}
+                      {learner.note !== "" ? (
+                        <span className={styles.rowNote}>{learner.note}</span>
+                      ) : null}
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ))}
+          </div>
         )}
       </Card>
     </div>

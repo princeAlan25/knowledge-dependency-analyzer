@@ -43,9 +43,14 @@ from kda.features.learners import (
     DiagnosisRunner,
     EvidenceReader,
     LearnerRepository,
+    Mark,
+    MarkBounds,
+    MarkBoundsReader,
     NoRecordedEvidenceError,
     SqlAlchemyLearnerRepository,
 )
+from kda.features.learners.marks import expand, extremes
+from kda.features.mastery.posterior import trace
 from kda.features.mastery.provider import StoredParameterMasteryProvider
 from kda.features.mastery.repository import (
     FITTED,
@@ -309,6 +314,50 @@ def _is_weak(
 
 def get_diagnosis_runner() -> DiagnosisRunner:
     return run_recorded_diagnosis
+
+
+def _mark_bounds(code: str, marks: Sequence[Mark]) -> Sequence[MarkBounds]:
+    """What each mark could imply, given the fitted parameters of its own concept.
+
+    Three traces per mark: the two orderings that bracket the range, and the evenly spread one
+    the system will actually use. The extremes are two traces rather than one per permutation
+    because correct-answers-first always minimises and correct-answers-last always maximises -
+    checked over 300 random non-degenerate parameter sets and every ordering of each.
+
+    Priors are seeded from the Concept Bank, so the range reported is the one this learner
+    would actually get, not the one an unknown learner would.
+    """
+    stored = get_parameters()
+    fitted = {c: entry.parameters for c, entry in stored.items() if entry.source == FITTED}
+    pooled = pool_parameters(fitted)
+
+    with session_scope() as session:
+        banked = SqlAlchemyConceptBankRepository(session).for_student(code)
+    seeded = seed_priors({c: e.parameters for c, e in stored.items()}, banked)
+
+    results: list[MarkBounds] = []
+    for mark in marks:
+        found = stored.get(mark.component)
+        parameters = pooled if found is None else seeded[mark.component]
+        # min and max of the two, rather than assuming which bunched ordering is the lower.
+        # It is usually correct-first, but not when guess and slip are both zero - see the
+        # note in marks.extremes. Taking both costs nothing and cannot be labelled backwards.
+        bunched = [trace(parameters, ordering).value for ordering in extremes(mark)]
+        results.append(
+            MarkBounds(
+                component=str(mark.component),
+                score=mark.score,
+                out_of=mark.out_of,
+                lowest=min(bunched),
+                highest=max(bunched),
+                assumed=trace(parameters, expand(mark)).value,
+            )
+        )
+    return results
+
+
+def get_mark_bounds_reader() -> MarkBoundsReader:
+    return _mark_bounds
 
 
 def get_curriculum_repository() -> Iterator[CurriculumRepository]:

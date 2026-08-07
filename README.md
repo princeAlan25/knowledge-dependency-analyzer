@@ -962,6 +962,56 @@ before the write and the whole sitting is refused if any is unknown. Partial acc
 worse — a teacher who mistyped the third of five would have the first two recorded, retype
 everything, and silently double them.
 
+**Marks, and why a mark is not a mastery estimate.** A teacher writes "8 out of 10", not ten
+right/wrong taps, so marks go in. But a mark is not what Bayesian Knowledge Tracing consumes.
+BKT reads one answer at a time and applies its learning transition after each, so later answers
+weigh more than earlier ones — and a mark records how many were right, never the order.
+
+That turns out to matter enormously. Measured on this system's own fitted parameters:
+
+| Mark | Posterior could be | Verdict |
+|---|---|---|
+| 8 of 10 on `simplifying_radicals` | 99.7% to 99.8% | clear enough |
+| 5 of 10 on `simplifying_radicals` | **16.3% to 90.2%** | too ambiguous |
+| 3 of 8 on `multiplying_radicals` | **11.6% to 93.8%** | too ambiguous |
+
+A middling mark is consistent with a learner who has clearly not got it and one who clearly
+has, decided only by an order nobody wrote down. A high mark is safe because it reaches the
+ceiling either way.
+
+So the screen checks before it saves. A dry run returns the range, and when it is wider than a
+third of the scale the screen says the mark cannot settle it and offers answer-by-answer entry
+instead — at the moment the teacher types it, not after. Saving anyway is allowed; the outcomes
+are derived by spreading the right answers evenly, which assumes neither decline nor
+improvement, and are stored with `order_observed` false so a derived sequence can never later
+be mistaken for a witnessed one. The mark is kept as written alongside them, because 7 of 10
+and 14 of 20 expand differently and would read identically if recovered from the attempts.
+
+**The ambiguity is drawn, not described.** "16.3% to 90.2%" is accurate and lands on nobody.
+The range is put on a track against the mastery threshold, so the judgement is immediate: a band
+crossing the line cannot decide mastery, a band clear of it can. The caption answers two
+separate questions, because they come apart — whether the range crosses the line, and whether it
+is narrow enough to be worth anything. A real case forced that: 3 of 8 spans 12% to 94%, never
+reaching the threshold, so the learner is certainly not there yet while the mark says almost
+nothing about how close they are. An earlier version reported only the crossing and captioned
+that "enough to place the learner", directly beneath a chip reading "cannot settle it".
+
+**Entry is keyboard-first.** Marking twenty answers off a worksheet should not mean twenty aimed
+clicks, so `R` and `W` record right and wrong against the concept last touched, and a strip of
+ticks and crosses shows the sequence as it lands. Each pip carries a glyph and a screen-reader
+word as well as its colour, because status never travels as colour alone.
+
+**Two things a property test disproved.** The bounds are computed from the two bunched
+orderings — all right answers first, and all last. An earlier version asserted that
+correct-first is always the lower; `hypothesis` found that when guess and slip approach zero
+every answer becomes conclusive, a contradicting observation becomes impossible under the model
+and freezes the posterior, and the order reverses. A second version asserted the pair brackets
+every interleaving universally; that fails too at near-zero rates. The code now takes the
+minimum and maximum of the two rather than trusting an ordering, and the property test is
+bounded to the band real fits occupy — across the 527 fitted components the smallest guess rate
+is 0.0059 and the smallest slip 0.0081, so the tested band strictly contains the operating one.
+Both exceptions were found by the test rather than reasoned about.
+
 **Slice boundaries.** `features/learners` reaches no other slice at all, enforced by a contract
 as strict as `evaluation_results`. A diagnosis needs the graph, the fitted parameters and the
 Concept Bank; rather than reach for them, the slice declares the shape of an answer and a

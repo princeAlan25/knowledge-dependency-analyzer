@@ -16,10 +16,12 @@ from fastapi.testclient import TestClient
 from kda.features.learners.diagnosis import ConceptEvidence, ConceptVerdict, DiagnosisOutcome
 from kda.features.learners.errors import (
     InvalidLearnerCodeError,
+    InvalidMarkError,
     LearnerCodeInUseError,
     UnknownComponentError,
     UnknownLearnerError,
 )
+from kda.features.learners.marks import Mark, MarkBounds
 from kda.features.learners.repository import LearnerRepository
 from kda.features.learners.router import build_router
 from kda.features.learners.tests.test_service import FakeRepository
@@ -82,8 +84,24 @@ def client_for(
         del code, failed_component, budget, probes_per_component
         return outcome if not dry_run else replace(outcome, banked=False)
 
+    def bounds(code: str, marks: Sequence[Mark]) -> Sequence[MarkBounds]:
+        del code
+        # A wide range on a middling mark and a tight one on a high mark, which is the shape
+        # the real calculation produces and the distinction the screen acts on.
+        return [
+            MarkBounds(
+                component=str(mark.component),
+                score=mark.score,
+                out_of=mark.out_of,
+                lowest=0.18 if mark.fraction < 0.7 else 0.93,
+                highest=0.98,
+                assumed=0.56 if mark.fraction < 0.7 else 0.95,
+            )
+            for mark in marks
+        ]
+
     app.include_router(
-        build_router(provider, lambda: reserved, lambda: known, diagnose, evidence),
+        build_router(provider, lambda: reserved, lambda: known, diagnose, evidence, bounds),
         prefix="/api/v1",
     )
     return TestClient(app)
@@ -214,6 +232,113 @@ class TestRecordingAttempts:
         response = client.post("/api/v1/learners/RP-S1-001/attempts", json={"concepts": []})
 
         assert response.status_code == 422
+
+
+class TestMarks:
+    def test_recording_a_mark_derives_the_answers_it_implies(self) -> None:
+        repository = FakeRepository()
+        client = client_for(repository)
+        client.post("/api/v1/learners", json=register_body())
+
+        response = client.post(
+            "/api/v1/learners/RP-S1-001/marks",
+            json={"marks": [{"component_id": "adding_fractions", "score": 7, "out_of": 10}]},
+        )
+
+        assert response.status_code == 201
+        body = response.json()
+        assert body["marks_recorded"] == 1
+        assert body["attempts_derived"] == 10
+        assert body["banked"] is True
+
+    def test_the_mark_is_kept_as_written_beside_the_derived_answers(self) -> None:
+        """7 of 10 and 14 of 20 expand differently and would read the same if recovered."""
+        repository = FakeRepository()
+        client = client_for(repository)
+        client.post("/api/v1/learners", json=register_body())
+        client.post(
+            "/api/v1/learners/RP-S1-001/marks",
+            json={"marks": [{"component_id": "adding_fractions", "score": 7, "out_of": 10}]},
+        )
+
+        body = client.get("/api/v1/learners/RP-S1-001/marks").json()
+
+        assert body["marks"][0]["score"] == 7
+        assert body["marks"][0]["out_of"] == 10
+        assert body["marks"][0]["percentage"] == 70
+
+    def test_a_middling_mark_comes_back_flagged_as_too_ambiguous(self) -> None:
+        repository = FakeRepository()
+        client = client_for(repository)
+        client.post("/api/v1/learners", json=register_body())
+
+        body = client.post(
+            "/api/v1/learners/RP-S1-001/marks",
+            json={"marks": [{"component_id": "adding_fractions", "score": 5, "out_of": 10}]},
+        ).json()
+
+        assert body["bounds"][0]["too_ambiguous"] is True
+        assert body["bounds"][0]["lowest"] < body["bounds"][0]["highest"]
+
+    def test_a_high_mark_is_not_flagged(self) -> None:
+        repository = FakeRepository()
+        client = client_for(repository)
+        client.post("/api/v1/learners", json=register_body())
+
+        body = client.post(
+            "/api/v1/learners/RP-S1-001/marks",
+            json={"marks": [{"component_id": "adding_fractions", "score": 9, "out_of": 10}]},
+        ).json()
+
+        assert body["bounds"][0]["too_ambiguous"] is False
+
+    def test_a_dry_run_reports_the_range_and_writes_nothing(self) -> None:
+        """What lets a screen warn before a teacher commits to a reading."""
+        repository = FakeRepository()
+        client = client_for(repository)
+        client.post("/api/v1/learners", json=register_body())
+
+        body = client.post(
+            "/api/v1/learners/RP-S1-001/marks",
+            json={
+                "marks": [{"component_id": "adding_fractions", "score": 5, "out_of": 10}],
+                "dry_run": True,
+            },
+        ).json()
+
+        assert body["banked"] is False
+        assert body["attempts_derived"] == 0
+        assert body["bounds"][0]["too_ambiguous"] is True
+        assert repository.attempts == []
+        assert repository.marks == []
+
+    def test_an_impossible_score_is_refused(self) -> None:
+        repository = FakeRepository()
+        client = client_for(repository)
+        client.post("/api/v1/learners", json=register_body())
+
+        with pytest.raises(InvalidMarkError, match="impossible"):
+            client.post(
+                "/api/v1/learners/RP-S1-001/marks",
+                json={"marks": [{"component_id": "adding_fractions", "score": 11, "out_of": 10}]},
+            )
+
+    def test_marks_continue_the_ordinal_sequence_of_earlier_answers(self) -> None:
+        """A mark and hand-entered answers land in one sequence, not two."""
+        repository = FakeRepository()
+        client = client_for(repository)
+        client.post("/api/v1/learners", json=register_body())
+        client.post(
+            "/api/v1/learners/RP-S1-001/attempts",
+            json={"concepts": [{"component_id": "adding_fractions", "outcomes": [True, False]}]},
+        )
+
+        client.post(
+            "/api/v1/learners/RP-S1-001/marks",
+            json={"marks": [{"component_id": "adding_fractions", "score": 2, "out_of": 3}]},
+        )
+
+        assert [attempt.ordinal for attempt in repository.attempts] == [0, 1, 2, 3, 4]
 
 
 class TestEvidence:

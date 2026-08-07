@@ -74,6 +74,21 @@ class RecordedAttempt:
 
 
 @dataclass(frozen=True, slots=True)
+class RecordedMark:
+    """A score as the teacher wrote it, kept alongside the outcomes derived from it."""
+
+    component: KnowledgeComponentId
+    score: int
+    out_of: int
+    session_id: str
+    recorded_at: datetime
+
+    @property
+    def fraction(self) -> float:
+        return self.score / self.out_of
+
+
+@dataclass(frozen=True, slots=True)
 class ConceptOutcomes:
     """What a teacher recorded at one concept in one sitting, in the order it happened."""
 

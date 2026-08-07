@@ -107,6 +107,14 @@ class InMemoryLearnerRepository:
         del code, session_id, outcomes
         return ()
 
+    def record_marks(self, code: str, session_id: str, marks: object) -> tuple[()]:
+        del code, session_id, marks
+        return ()
+
+    def marks_for(self, code: str) -> tuple[()]:
+        del code
+        return ()
+
     def attempts_for(self, code: str) -> tuple[()]:
         del code
         return ()

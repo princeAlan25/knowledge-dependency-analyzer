@@ -1,40 +1,86 @@
 /**
  * Where the evidence goes in.
  *
- * Everything else in this system is derived. The posterior, the backward walk, the Concept
- * Bank, the journey and every figure on the evaluation screen are all computed from one thing:
- * whether a learner got a question right or wrong. This is the only screen that puts that in.
+ * Everything else in this system is derived — posteriors, the backward walk, the Concept Bank,
+ * the journey, every figure on the evaluation screen. All of it is computed from one thing:
+ * whether a learner got a question right or wrong. This is the only screen that supplies it.
  *
- * The teacher asks their own questions, from their own worksheet, and records the outcome per
- * concept. Order matters and the screen says so: the estimate is updated one answer at a time,
- * so the same four outcomes in a different order end somewhere slightly different.
+ * Three design decisions carry the screen.
+ *
+ * It is a numbered flow rather than a page of forms, because the steps are genuinely ordered —
+ * you cannot record answers for nobody, and you cannot diagnose from nothing. The numbers
+ * encode that dependency; they are not decoration.
+ *
+ * Answers are entered with the keyboard as well as the mouse. A teacher marking twenty answers
+ * off a worksheet should not have to aim at a button twenty times, so R and W work, and the
+ * sequence strip below shows what has landed.
+ *
+ * A mark's ambiguity is drawn, not described. `MarkRangeGauge` puts the range on a track
+ * against the threshold, so a band straddling the line reads instantly as "this cannot decide".
  */
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 
+import { MarkRangeGauge } from "@features/mark-gauge/MarkRangeGauge";
 import {
   diagnoseLearner,
   fetchGraph,
   fetchLearnerEvidence,
   fetchRegisteredLearners,
   recordAttempts,
+  recordMarks,
 } from "@shared/api/client";
 import type {
   Diagnosis,
   LearnerEvidence,
+  MarkBounds,
   RegisteredLearner,
 } from "@shared/api/contracts";
 import { cx } from "@shared/lib/cx";
 import { Card } from "@shared/ui/Card";
-import { Explain } from "@shared/ui/Explain";
 import { SearchList } from "@shared/ui/SearchList";
 import { StatTile } from "@shared/ui/StatTile";
 
 import styles from "./RecordPage.module.css";
 
+const THRESHOLD = 0.95;
+
 interface Draft {
   readonly componentId: string;
   readonly outcomes: readonly boolean[];
+}
+
+function readable(componentId: string): string {
+  return componentId.replace(/_/g, " ");
+}
+
+function Step({
+  number,
+  title,
+  hint,
+  children,
+  muted = false,
+}: {
+  readonly number: number;
+  readonly title: string;
+  readonly hint?: string;
+  readonly children: React.ReactNode;
+  readonly muted?: boolean;
+}) {
+  return (
+    <section className={cx(styles.step, muted && styles.stepMuted)}>
+      <header className={styles.stepHead}>
+        <span className={styles.stepNumber} aria-hidden="true">
+          {number}
+        </span>
+        <div>
+          <h2 className={styles.stepTitle}>{title}</h2>
+          {hint !== undefined ? <p className={styles.stepHint}>{hint}</p> : null}
+        </div>
+      </header>
+      <div className={styles.stepBody}>{children}</div>
+    </section>
+  );
 }
 
 export function RecordPage() {
@@ -42,12 +88,9 @@ export function RecordPage() {
   const [componentIds, setComponentIds] = useState<readonly string[]>([]);
   const [code, setCode] = useState<string | null>(null);
   const [evidence, setEvidence] = useState<LearnerEvidence | null>(null);
-  const [drafts, setDrafts] = useState<readonly Draft[]>([]);
-  const [picking, setPicking] = useState<string | null>(null);
-  const [failed, setFailed] = useState<string | null>(null);
+  const [mode, setMode] = useState<"answers" | "marks">("answers");
   const [diagnosis, setDiagnosis] = useState<Diagnosis | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     void Promise.all([fetchRegisteredLearners(), fetchGraph()])
@@ -60,6 +103,11 @@ export function RecordPage() {
       });
   }, []);
 
+  const refreshEvidence = useCallback(async () => {
+    if (code === null) return;
+    setEvidence(await fetchLearnerEvidence(code));
+  }, [code]);
+
   useEffect(() => {
     if (code === null) return;
     setDiagnosis(null);
@@ -70,89 +118,48 @@ export function RecordPage() {
       });
   }, [code]);
 
-  const totalOutcomes = useMemo(
-    () => drafts.reduce((sum, draft) => sum + draft.outcomes.length, 0),
-    [drafts],
-  );
-
-  function addConcept(componentId: string) {
-    setPicking(null);
-    if (drafts.some((draft) => draft.componentId === componentId)) return;
-    setDrafts((current) => [...current, { componentId, outcomes: [] }]);
-  }
-
-  function addOutcome(componentId: string, correct: boolean) {
-    setDrafts((current) =>
-      current.map((draft) =>
-        draft.componentId === componentId
-          ? { ...draft, outcomes: [...draft.outcomes, correct] }
-          : draft,
-      ),
-    );
-  }
-
-  function undoLast(componentId: string) {
-    setDrafts((current) =>
-      current.map((draft) =>
-        draft.componentId === componentId
-          ? { ...draft, outcomes: draft.outcomes.slice(0, -1) }
-          : draft,
-      ),
-    );
-  }
-
-  function removeConcept(componentId: string) {
-    setDrafts((current) => current.filter((draft) => draft.componentId !== componentId));
-  }
-
-  async function save() {
-    if (code === null || busy) return;
-    const usable = drafts.filter((draft) => draft.outcomes.length > 0);
-    if (usable.length === 0) return;
-    setBusy(true);
-    setError(null);
-    try {
-      await recordAttempts(code, usable);
-      setDrafts([]);
-      setEvidence(await fetchLearnerEvidence(code));
-    } catch (cause: unknown) {
-      setError(cause instanceof Error ? cause.message : "Could not save");
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function diagnose() {
-    if (code === null || failed === null || busy) return;
-    setBusy(true);
-    setError(null);
-    try {
-      const result = await diagnoseLearner(code, failed);
-      setDiagnosis(result);
-      setEvidence(await fetchLearnerEvidence(code));
-    } catch (cause: unknown) {
-      setError(cause instanceof Error ? cause.message : "Could not run the diagnosis");
-      setDiagnosis(null);
-    } finally {
-      setBusy(false);
-    }
-  }
+  const learner = learners.find((entry) => entry.code === code) ?? null;
 
   return (
     <div className={styles.page}>
-      <Card title="Whose answers are these?" subtitle="Only registered learners appear here">
+      {learner !== null ? (
+        <div className={styles.contextBar}>
+          <span className={styles.contextLabel}>Recording for</span>
+          <span className={styles.contextCode}>{learner.code}</span>
+          <span className={styles.contextWhere}>
+            {learner.yearGroup}
+            {learner.classLabel !== "" ? ` · ${learner.classLabel}` : ""}
+          </span>
+          {evidence !== null ? (
+            <span className={styles.contextEvidence}>
+              {evidence.totalRecorded} answer{evidence.totalRecorded === 1 ? "" : "s"} on file
+            </span>
+          ) : null}
+          <button
+            type="button"
+            className={styles.contextChange}
+            onClick={() => {
+              setCode(null);
+            }}
+          >
+            Change
+          </button>
+        </div>
+      ) : null}
+
+      <Step number={1} title="Whose answers are these?" hint="Only registered learners appear here">
         {learners.length === 0 ? (
           <p className={styles.empty}>
-            No learner is registered yet. Add one on the &ldquo;Add a learner&rdquo; screen
+            No learner is registered yet. Add one on the <strong>Add a learner</strong> screen
             first.
           </p>
         ) : (
           <SearchList
             label="Learner"
-            options={learners.map((learner) => ({
-              id: learner.code,
-              label: learner.code,
-              detail: `${learner.yearGroup}${learner.classLabel !== "" ? ` · ${learner.classLabel}` : ""}`,
+            options={learners.map((entry) => ({
+              id: entry.code,
+              label: entry.code,
+              detail: `${entry.yearGroup}${entry.classLabel !== "" ? ` · ${entry.classLabel}` : ""}`,
             }))}
             selected={code}
             onSelect={setCode}
@@ -160,227 +167,613 @@ export function RecordPage() {
             emptyMessage="No learner matches that."
           />
         )}
-      </Card>
+      </Step>
 
-      {code === null ? null : (
-        <>
-          <Card
-            title="Record what they answered"
-            subtitle="One concept at a time, in the order the learner answered"
-          >
-            <p className={styles.guide}>
-              Ask your own questions, then mark each answer here. Order matters: the estimate is
-              updated one answer at a time, so four answers entered in a different order do not
-              end in quite the same place.
-            </p>
-
-            {picking === null ? (
+      <Step
+        number={2}
+        title="What did they do?"
+        hint="Answer by answer is more accurate. A mark is quicker."
+        muted={code === null}
+      >
+        {code === null ? (
+          <p className={styles.waiting}>Choose a learner above first.</p>
+        ) : (
+          <>
+            <div className={styles.segmented} role="tablist" aria-label="How to record">
               <button
-                className={styles.secondary}
                 type="button"
+                role="tab"
+                aria-selected={mode === "answers"}
+                className={cx(styles.segment, mode === "answers" && styles.segmentOn)}
                 onClick={() => {
-                  setPicking("");
+                  setMode("answers");
                 }}
               >
-                + Add a concept
+                Answer by answer
               </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={mode === "marks"}
+                className={cx(styles.segment, mode === "marks" && styles.segmentOn)}
+                onClick={() => {
+                  setMode("marks");
+                }}
+              >
+                Enter a mark
+              </button>
+            </div>
+
+            {mode === "answers" ? (
+              <AnswerEntry
+                code={code}
+                componentIds={componentIds}
+                onSaved={refreshEvidence}
+              />
             ) : (
-              <div className={styles.picker}>
-                <SearchList
-                  label="Which concept were they answering on?"
-                  options={componentIds.map((id) => ({
-                    id,
-                    label: id.replace(/_/g, " "),
-                    detail: id,
-                  }))}
-                  selected={null}
-                  onSelect={addConcept}
-                  placeholder="Search all 835 concepts…"
-                  emptyMessage="No concept matches that."
-                />
+              <MarksEntry code={code} componentIds={componentIds} onSaved={refreshEvidence} />
+            )}
+          </>
+        )}
+      </Step>
+
+      {evidence !== null && evidence.concepts.length > 0 ? (
+        <EvidencePanel evidence={evidence} />
+      ) : null}
+
+      <Step
+        number={3}
+        title="What should they be taught?"
+        hint="Walks back from what they failed, using the answers above"
+        muted={code === null}
+      >
+        {code === null ? (
+          <p className={styles.waiting}>Choose a learner above first.</p>
+        ) : (
+          <DiagnoseControl
+            code={code}
+            componentIds={componentIds}
+            onDiagnosed={(result) => {
+              setDiagnosis(result);
+              void refreshEvidence();
+            }}
+          />
+        )}
+      </Step>
+
+      {diagnosis === null ? null : <DiagnosisResult diagnosis={diagnosis} />}
+
+      {error !== null ? (
+        <p className={styles.error} role="alert">
+          {error}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+/** Answer-by-answer entry. Keyboard first, because twenty answers is twenty aimed clicks. */
+function AnswerEntry({
+  code,
+  componentIds,
+  onSaved,
+}: {
+  readonly code: string;
+  readonly componentIds: readonly string[];
+  readonly onSaved: () => Promise<void>;
+}) {
+  const [drafts, setDrafts] = useState<readonly Draft[]>([]);
+  const [picking, setPicking] = useState(false);
+  const [active, setActive] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const total = useMemo(
+    () => drafts.reduce((sum, draft) => sum + draft.outcomes.length, 0),
+    [drafts],
+  );
+
+  const addOutcome = useCallback((componentId: string, correct: boolean) => {
+    setDrafts((current) =>
+      current.map((draft) =>
+        draft.componentId === componentId
+          ? { ...draft, outcomes: [...draft.outcomes, correct] }
+          : draft,
+      ),
+    );
+  }, []);
+
+  // R and W mark the concept last touched, so a teacher reading off a worksheet keeps their
+  // eyes on the paper rather than on the screen.
+  useEffect(() => {
+    if (active === null) return;
+    function onKey(event: KeyboardEvent) {
+      const target = event.target as HTMLElement | null;
+      if (target !== null && /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)) return;
+      if (active === null) return;
+      if (event.key === "r" || event.key === "R") addOutcome(active, true);
+      if (event.key === "w" || event.key === "W") addOutcome(active, false);
+    }
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [active, addOutcome]);
+
+  async function save() {
+    const usable = drafts.filter((draft) => draft.outcomes.length > 0);
+    if (usable.length === 0 || busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await recordAttempts(code, usable);
+      setDrafts([]);
+      setActive(null);
+      await onSaved();
+    } catch (cause: unknown) {
+      setError(cause instanceof Error ? cause.message : "Could not save");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className={styles.entry}>
+      <p className={styles.entryNote}>
+        Order matters — the estimate updates one answer at a time, and later answers weigh more.
+        Enter them in the order they were given.
+      </p>
+
+      {picking ? (
+        <div className={styles.picker}>
+          <SearchList
+            label="Which concept?"
+            options={componentIds.map((id) => ({ id, label: readable(id), detail: id }))}
+            selected={null}
+            onSelect={(id) => {
+              setPicking(false);
+              setActive(id);
+              setDrafts((current) =>
+                current.some((draft) => draft.componentId === id)
+                  ? current
+                  : [...current, { componentId: id, outcomes: [] }],
+              );
+            }}
+            placeholder="Search all 835 concepts…"
+            emptyMessage="No concept matches that."
+          />
+          <button
+            className={styles.ghost}
+            type="button"
+            onClick={() => {
+              setPicking(false);
+            }}
+          >
+            Cancel
+          </button>
+        </div>
+      ) : (
+        <button
+          className={styles.addConcept}
+          type="button"
+          onClick={() => {
+            setPicking(true);
+          }}
+        >
+          + Add a concept
+        </button>
+      )}
+
+      <ul className={styles.drafts}>
+        {drafts.map((draft) => {
+          const right = draft.outcomes.filter(Boolean).length;
+          const isActive = draft.componentId === active;
+          return (
+            <li
+              key={draft.componentId}
+              className={cx(styles.draft, isActive && styles.draftActive)}
+              onFocus={() => {
+                setActive(draft.componentId);
+              }}
+              onClick={() => {
+                setActive(draft.componentId);
+              }}
+            >
+              <div className={styles.draftHead}>
+                <span className={styles.conceptName}>{readable(draft.componentId)}</span>
+                <span className={styles.tally}>
+                  {draft.outcomes.length === 0
+                    ? "nothing yet"
+                    : `${right.toString()} of ${draft.outcomes.length.toString()} right`}
+                </span>
                 <button
                   className={styles.ghost}
                   type="button"
                   onClick={() => {
-                    setPicking(null);
+                    setDrafts((current) =>
+                      current.filter((entry) => entry.componentId !== draft.componentId),
+                    );
                   }}
                 >
-                  Cancel
+                  Remove
                 </button>
               </div>
-            )}
 
-            {drafts.length === 0 ? null : (
-              <ul className={styles.drafts}>
-                {drafts.map((draft) => (
-                  <li key={draft.componentId} className={styles.draft}>
-                    <div className={styles.draftHead}>
-                      <span className={styles.conceptName}>
-                        {draft.componentId.replace(/_/g, " ")}
-                      </span>
-                      <button
-                        className={styles.ghost}
-                        type="button"
-                        onClick={() => {
-                          removeConcept(draft.componentId);
-                        }}
-                      >
-                        Remove
-                      </button>
-                    </div>
-
-                    <div className={styles.marks}>
-                      {draft.outcomes.map((correct, index) => (
-                        <span
-                          // Position is the identity here: these are an ordered sequence of
-                          // outcomes with no id of their own, and reordering is not possible.
-                          key={index}
-                          className={cx(styles.mark, correct ? styles.right : styles.wrong)}
-                        >
-                          {correct ? "✓" : "✗"}
-                        </span>
-                      ))}
-                      {draft.outcomes.length === 0 ? (
-                        <span className={styles.noneYet}>no answers recorded yet</span>
-                      ) : null}
-                    </div>
-
-                    <div className={styles.buttons}>
-                      <button
-                        className={cx(styles.answer, styles.rightButton)}
-                        type="button"
-                        onClick={() => {
-                          addOutcome(draft.componentId, true);
-                        }}
-                      >
-                        Got it right
-                      </button>
-                      <button
-                        className={cx(styles.answer, styles.wrongButton)}
-                        type="button"
-                        onClick={() => {
-                          addOutcome(draft.componentId, false);
-                        }}
-                      >
-                        Got it wrong
-                      </button>
-                      <button
-                        className={styles.ghost}
-                        type="button"
-                        disabled={draft.outcomes.length === 0}
-                        onClick={() => {
-                          undoLast(draft.componentId);
-                        }}
-                      >
-                        Undo last
-                      </button>
-                    </div>
+              <ol className={styles.strip} aria-label="Answers in order">
+                {draft.outcomes.map((correct, index) => (
+                  <li
+                    // Position is the identity: an ordered sequence with no id of its own.
+                    key={index}
+                    className={cx(styles.pip, correct ? styles.pipRight : styles.pipWrong)}
+                  >
+                    <span className={styles.pipGlyph} aria-hidden="true">
+                      {correct ? "✓" : "✕"}
+                    </span>
+                    <span className="visually-hidden">
+                      {index + 1}: {correct ? "right" : "wrong"}
+                    </span>
                   </li>
                 ))}
-              </ul>
-            )}
+                {draft.outcomes.length === 0 ? (
+                  <li className={styles.pipEmpty}>no answers recorded yet</li>
+                ) : null}
+              </ol>
 
-            {totalOutcomes > 0 ? (
-              <div className={styles.saveRow}>
-                <button className={styles.primary} type="button" disabled={busy} onClick={() => void save()}>
-                  {busy ? "Saving…" : `Save ${totalOutcomes.toString()} answer${totalOutcomes === 1 ? "" : "s"}`}
+              <div className={styles.answerButtons}>
+                <button
+                  className={cx(styles.answer, styles.answerRight)}
+                  type="button"
+                  onClick={() => {
+                    addOutcome(draft.componentId, true);
+                  }}
+                >
+                  <span aria-hidden="true">✓</span> Right
+                  {isActive ? <kbd className={styles.kbd}>R</kbd> : null}
                 </button>
-                <span className={styles.saveNote}>
-                  Saved answers cannot be edited. A correction is recorded as another answer, so
-                  the history always explains the numbers beside it.
-                </span>
+                <button
+                  className={cx(styles.answer, styles.answerWrong)}
+                  type="button"
+                  onClick={() => {
+                    addOutcome(draft.componentId, false);
+                  }}
+                >
+                  <span aria-hidden="true">✕</span> Wrong
+                  {isActive ? <kbd className={styles.kbd}>W</kbd> : null}
+                </button>
+                <button
+                  className={styles.ghost}
+                  type="button"
+                  disabled={draft.outcomes.length === 0}
+                  onClick={() => {
+                    setDrafts((current) =>
+                      current.map((entry) =>
+                        entry.componentId === draft.componentId
+                          ? { ...entry, outcomes: entry.outcomes.slice(0, -1) }
+                          : entry,
+                      ),
+                    );
+                  }}
+                >
+                  Undo
+                </button>
               </div>
-            ) : null}
-          </Card>
+            </li>
+          );
+        })}
+      </ul>
 
-          {evidence === null ? null : (
-            <Card
-              title="What is on file for this learner"
-              subtitle="Answers already used by a diagnosis are not offered to the next one"
-            >
-              <div className={styles.tiles}>
-                <StatTile
-                  label="Answers recorded"
-                  value={evidence.totalRecorded.toString()}
-                  note="across every concept"
-                />
-                <StatTile
-                  label="Still usable"
-                  value={evidence.totalUnseen.toString()}
-                  note="not yet consumed by a diagnosis"
-                  tone={evidence.totalUnseen === 0 ? "warning" : "neutral"}
-                />
-                <StatTile
-                  label="Concepts covered"
-                  value={evidence.concepts.length.toString()}
-                  note="of 835 in the graph"
-                />
-              </div>
+      {total > 0 ? (
+        <div className={styles.saveBar}>
+          <button className={styles.primary} type="button" disabled={busy} onClick={() => void save()}>
+            {busy ? "Saving…" : `Save ${total.toString()} answer${total === 1 ? "" : "s"}`}
+          </button>
+          <span className={styles.saveNote}>
+            Saved answers cannot be edited. A correction is another answer, so the history always
+            explains the numbers beside it.
+          </span>
+        </div>
+      ) : null}
 
-              {evidence.concepts.length === 0 ? (
-                <p className={styles.empty}>
-                  Nothing recorded yet. A diagnosis needs answers to work from; without them it
-                  can only report population averages.
-                </p>
-              ) : (
-                <ul className={styles.evidence}>
-                  {evidence.concepts.map((entry) => (
-                    <li key={entry.componentId}>
-                      <span className={styles.conceptName}>
-                        {entry.componentId.replace(/_/g, " ")}
-                      </span>
-                      <span className={styles.counts}>
-                        {entry.correct} right of {entry.recorded}
-                      </span>
-                      <span
-                        className={cx(styles.counts, entry.unseen === 0 && styles.spent)}
-                      >
-                        {entry.unseen} still usable
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </Card>
-          )}
+      {error !== null ? (
+        <p className={styles.error} role="alert">
+          {error}
+        </p>
+      ) : null}
+    </div>
+  );
+}
 
-          <Card
-            title="Run a diagnosis"
-            subtitle="Walk back from what they failed, using the answers above"
-          >
-            <SearchList
-              label="Concept the learner got stuck on"
-              options={componentIds.map((id) => ({
-                id,
-                label: id.replace(/_/g, " "),
-                detail: id,
-              }))}
-              selected={failed}
-              onSelect={setFailed}
-              placeholder="Search concepts…"
-              emptyMessage="No concept matches that."
-            />
-            <button
-              className={styles.primary}
-              type="button"
-              disabled={failed === null || busy}
-              onClick={() => void diagnose()}
-            >
-              {busy ? "Working…" : "Find what to teach"}
-            </button>
-          </Card>
+/**
+ * Entering a score out of a total.
+ *
+ * The check runs before the save, because a mark records how many answers were right and never
+ * the order — and BKT weighs later answers more heavily, so a middling mark is consistent with
+ * two opposite conclusions. Warning after the write would be too late to act on.
+ */
+function MarksEntry({
+  code,
+  componentIds,
+  onSaved,
+}: {
+  readonly code: string;
+  readonly componentIds: readonly string[];
+  readonly onSaved: () => Promise<void>;
+}) {
+  const [componentId, setComponentId] = useState<string | null>(null);
+  const [score, setScore] = useState("");
+  const [outOf, setOutOf] = useState("10");
+  const [checked, setChecked] = useState<MarkBounds | null>(null);
+  const [saved, setSaved] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
 
-          {diagnosis === null ? null : <DiagnosisResult diagnosis={diagnosis} />}
-        </>
+  const scoreValue = Number.parseInt(score, 10);
+  const outOfValue = Number.parseInt(outOf, 10);
+  const usable =
+    componentId !== null &&
+    Number.isInteger(scoreValue) &&
+    Number.isInteger(outOfValue) &&
+    outOfValue >= 1 &&
+    scoreValue >= 0 &&
+    scoreValue <= outOfValue;
+
+  function reset() {
+    setChecked(null);
+    setSaved(null);
+  }
+
+  async function check() {
+    if (!usable || busy) return;
+    setBusy(true);
+    setError(null);
+    setSaved(null);
+    try {
+      const result = await recordMarks(
+        code,
+        [{ componentId, score: scoreValue, outOf: outOfValue }],
+        { dryRun: true },
+      );
+      setChecked(result.bounds[0] ?? null);
+    } catch (cause: unknown) {
+      setError(cause instanceof Error ? cause.message : "Could not check that mark");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function save() {
+    if (!usable || busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const result = await recordMarks(code, [
+        { componentId, score: scoreValue, outOf: outOfValue },
+      ]);
+      setSaved(
+        `Saved as ${result.attemptsDerived.toString()} answers at ${readable(componentId)}.`,
+      );
+      setChecked(null);
+      setScore("");
+      await onSaved();
+    } catch (cause: unknown) {
+      setError(cause instanceof Error ? cause.message : "Could not save that mark");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className={styles.entry}>
+      <SearchList
+        label="Which concept?"
+        options={componentIds.map((id) => ({ id, label: readable(id), detail: id }))}
+        selected={componentId}
+        onSelect={(id) => {
+          setComponentId(id);
+          reset();
+        }}
+        placeholder="Search all 835 concepts…"
+        emptyMessage="No concept matches that."
+      />
+
+      <div className={styles.markRow}>
+        <label className={styles.markField}>
+          <span className={styles.markLabel}>Scored</span>
+          <input
+            className={styles.markInput}
+            inputMode="numeric"
+            value={score}
+            onChange={(event) => {
+              setScore(event.target.value);
+              reset();
+            }}
+            placeholder="7"
+          />
+        </label>
+        <span className={styles.outOf}>out of</span>
+        <label className={styles.markField}>
+          <span className={styles.markLabel}>Total</span>
+          <input
+            className={styles.markInput}
+            inputMode="numeric"
+            value={outOf}
+            onChange={(event) => {
+              setOutOf(event.target.value);
+              reset();
+            }}
+            placeholder="10"
+          />
+        </label>
+        <button
+          className={styles.primary}
+          type="button"
+          disabled={!usable || busy}
+          onClick={() => void check()}
+        >
+          {busy ? "Working…" : "What does this tell us?"}
+        </button>
+      </div>
+
+      {checked === null ? null : (
+        <div className={cx(styles.reading, checked.tooAmbiguous && styles.readingAmbiguous)}>
+          <p className={styles.readingHead}>
+            <span className={styles.readingChip}>
+              <span aria-hidden="true">{checked.tooAmbiguous ? "▲" : "✓"}</span>
+              {checked.tooAmbiguous ? "Cannot settle it" : "Clear enough"}
+            </span>
+            <span className={styles.readingScore}>
+              {checked.score} of {checked.outOf}
+            </span>
+          </p>
+
+          <MarkRangeGauge
+            lowest={checked.lowest}
+            highest={checked.highest}
+            assumed={checked.assumed}
+            threshold={THRESHOLD}
+          />
+
+          <p className={styles.readingBody}>
+            {checked.tooAmbiguous ? (
+              <>
+                A mark records how many answers were right, never the order — and later answers
+                weigh more than earlier ones. Saving this will use{" "}
+                <strong>{(checked.assumed * 100).toFixed(0)}%</strong>, from spreading the right
+                answers evenly. <strong>If you know the order, entering the answers one by one
+                gives a far firmer result.</strong>
+              </>
+            ) : (
+              <>
+                The order the answers came in barely changes the estimate here, so the mark is
+                enough on its own. Saving will use{" "}
+                <strong>{(checked.assumed * 100).toFixed(0)}%</strong>.
+              </>
+            )}
+          </p>
+
+          <button className={styles.primary} type="button" disabled={busy} onClick={() => void save()}>
+            {busy ? "Saving…" : "Save this mark anyway"}
+          </button>
+        </div>
       )}
 
-      {error !== null ? <p className={styles.error}>{error}</p> : null}
+      {saved !== null ? (
+        <p className={styles.savedNote}>
+          <span aria-hidden="true">✓</span> {saved}
+        </p>
+      ) : null}
+      {error !== null ? (
+        <p className={styles.error} role="alert">
+          {error}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+function EvidencePanel({ evidence }: { readonly evidence: LearnerEvidence }) {
+  return (
+    <Card
+      title="What is on file"
+      subtitle="Answers a diagnosis has already used are not offered to the next one"
+    >
+      <div className={styles.tiles}>
+        <StatTile label="Answers recorded" value={evidence.totalRecorded.toString()} />
+        <StatTile
+          label="Still usable"
+          value={evidence.totalUnseen.toString()}
+          note={evidence.totalUnseen === 0 ? "a diagnosis has nothing left to ask" : "unused"}
+          tone={evidence.totalUnseen === 0 ? "warning" : "neutral"}
+        />
+        <StatTile
+          label="Concepts covered"
+          value={evidence.concepts.length.toString()}
+          note="of 835 in the graph"
+        />
+      </div>
+
+      <ul className={styles.evidence}>
+        {evidence.concepts.map((entry) => {
+          const share = entry.recorded === 0 ? 0 : entry.correct / entry.recorded;
+          return (
+            <li key={entry.componentId}>
+              <span className={styles.conceptName}>{readable(entry.componentId)}</span>
+              <span className={styles.evidenceBar} aria-hidden="true">
+                <span
+                  className={styles.evidenceFill}
+                  style={{ width: `${(share * 100).toFixed(1)}%` }}
+                />
+              </span>
+              <span className={styles.counts}>
+                {entry.correct} of {entry.recorded} right
+              </span>
+              <span className={cx(styles.counts, entry.unseen === 0 && styles.spent)}>
+                {entry.unseen} usable
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+    </Card>
+  );
+}
+
+function DiagnoseControl({
+  code,
+  componentIds,
+  onDiagnosed,
+}: {
+  readonly code: string;
+  readonly componentIds: readonly string[];
+  readonly onDiagnosed: (result: Diagnosis) => void;
+}) {
+  const [failed, setFailed] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function run() {
+    if (failed === null || busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      onDiagnosed(await diagnoseLearner(code, failed));
+    } catch (cause: unknown) {
+      setError(cause instanceof Error ? cause.message : "Could not run the diagnosis");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className={styles.entry}>
+      <SearchList
+        label="Concept they got stuck on"
+        options={componentIds.map((id) => ({ id, label: readable(id), detail: id }))}
+        selected={failed}
+        onSelect={setFailed}
+        placeholder="Search concepts…"
+        emptyMessage="No concept matches that."
+      />
+      <button
+        className={styles.primary}
+        type="button"
+        disabled={failed === null || busy}
+        onClick={() => void run()}
+      >
+        {busy ? "Walking back…" : "Find what to teach"}
+      </button>
+      {error !== null ? (
+        <p className={styles.error} role="alert">
+          {error}
+        </p>
+      ) : null}
     </div>
   );
 }
 
 function DiagnosisResult({ diagnosis }: { readonly diagnosis: Diagnosis }) {
   const gap = diagnosis.gapComponentId;
+  const unevidenced = diagnosis.unevidenced.length;
 
   return (
     <Card title="What to teach next">
@@ -391,22 +784,21 @@ function DiagnosisResult({ diagnosis }: { readonly diagnosis: Diagnosis }) {
         </p>
       ) : (
         <p className={styles.conclusion}>
-          Start with <strong>{gap.replace(/_/g, " ")}</strong>.
+          Start with <strong className={styles.gapName}>{readable(gap)}</strong>
         </p>
       )}
 
-      {/* The single most important qualification on this screen. Without it a teacher reads a
-          population prior as a measurement of the child in front of them. */}
       {gap !== null && !diagnosis.gapRestedOnEvidence ? (
-        <p className={styles.caution}>
-          <span aria-hidden="true">▲</span>
-          <span>
-            <strong>Nothing has been recorded at that concept for this learner.</strong> The
-            number behind it is what an average learner scores, not a measurement of this one.
-            The walk is not wrong to stop there — it had nothing better to go on — but record
-            some answers at it and run this again before acting.
-          </span>
-        </p>
+        <div className={styles.caution}>
+          <p className={styles.cautionHead}>
+            <span aria-hidden="true">▲</span> Nothing has been recorded at that concept
+          </p>
+          <p>
+            The number behind it is what an average learner scores, not a measurement of this
+            one. The walk is not wrong to stop there — it had nothing better to go on — but
+            record some answers at it and run this again before acting.
+          </p>
+        </div>
       ) : null}
 
       <div className={styles.tiles}>
@@ -419,24 +811,24 @@ function DiagnosisResult({ diagnosis }: { readonly diagnosis: Diagnosis }) {
         />
         <StatTile
           label="Had nothing recorded"
-          value={diagnosis.unevidenced.length.toString()}
+          value={unevidenced.toString()}
           note="of the concepts checked"
-          tone={diagnosis.unevidenced.length > 0 ? "warning" : "good"}
+          tone={unevidenced > 0 ? "warning" : "good"}
         />
         <StatTile
           label="Verdicts on thin evidence"
           value={diagnosis.weakVerdicts.toString()}
-          note="the questions barely separate knowing from guessing"
+          note="questions that barely separate knowing from guessing"
           tone={diagnosis.weakVerdicts > 0 ? "warning" : "good"}
         />
       </div>
 
-      {diagnosis.unevidenced.length > 0 ? (
+      {unevidenced > 0 ? (
         <div className={styles.todo}>
-          <h3>Record answers at these to get a firmer result</h3>
-          <ul>
+          <h3 className={styles.todoHead}>Record answers at these for a firmer result</h3>
+          <ul className={styles.todoList}>
             {diagnosis.unevidenced.map((componentId) => (
-              <li key={componentId}>{componentId.replace(/_/g, " ")}</li>
+              <li key={componentId}>{readable(componentId)}</li>
             ))}
           </ul>
         </div>
@@ -445,24 +837,21 @@ function DiagnosisResult({ diagnosis }: { readonly diagnosis: Diagnosis }) {
       <h3 className={styles.subheading}>The walk, in order</h3>
       <ul className={styles.steps}>
         {diagnosis.steps.map((step) => (
-          <li key={step.componentId} className={cx(step.componentId === gap && styles.gapStep)}>
-            <span className={styles.conceptName}>{step.componentId.replace(/_/g, " ")}</span>
+          <li
+            key={step.componentId}
+            className={cx(styles.walkStep, step.componentId === gap && styles.walkGap)}
+          >
+            <span className={styles.conceptName}>{readable(step.componentId)}</span>
             <span className={styles.counts}>
               {(step.prior * 100).toFixed(0)}% → {(step.posterior * 100).toFixed(0)}%
             </span>
             <span className={styles.counts}>
               {step.probesServed === 0
                 ? "no answers on file"
-                : `${step.probesServed.toString()} answer${step.probesServed === 1 ? "" : "s"} used`}
+                : `${step.probesServed.toString()} used`}
             </span>
             <span className={styles.verdict}>
-              {step.probesServed === 0 ? (
-                <Explain term="unassessed">not assessed</Explain>
-              ) : step.mastered ? (
-                "knows it"
-              ) : (
-                "does not"
-              )}
+              {step.probesServed === 0 ? "not assessed" : step.mastered ? "knows it" : "does not"}
             </span>
           </li>
         ))}
@@ -470,7 +859,7 @@ function DiagnosisResult({ diagnosis }: { readonly diagnosis: Diagnosis }) {
 
       <p className={styles.footnote}>
         {diagnosis.banked
-          ? "This is saved to the learner's record and will seed their next session."
+          ? "Saved to the learner's record; it will seed their next session."
           : "This was a dry run and changed nothing."}
       </p>
     </Card>

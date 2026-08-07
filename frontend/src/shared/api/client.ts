@@ -23,9 +23,13 @@ import type {
   LearnerEvidence,
   LearnerJourney,
   LearnerSummary,
+  Mark,
+  MarkBounds,
   MasteryState,
   PredictiveAccuracyRun,
   RecordAttemptsResult,
+  RecordedMark,
+  RecordMarksResult,
   RegisteredLearner,
   PrerequisiteEdge,
   PrerequisiteGraph,
@@ -705,6 +709,76 @@ export async function recordAttempts(
       };
     }),
   };
+}
+
+function toMarkBounds(value: unknown, path: string): MarkBounds {
+  const entry = asRecord(value, path);
+  return {
+    componentId: asString(entry.component_id, `${path}.component_id`),
+    score: asNumber(entry.score, `${path}.score`),
+    outOf: asNumber(entry.out_of, `${path}.out_of`),
+    lowest: asNumber(entry.lowest, `${path}.lowest`),
+    highest: asNumber(entry.highest, `${path}.highest`),
+    assumed: asNumber(entry.assumed, `${path}.assumed`),
+    spread: asNumber(entry.spread, `${path}.spread`),
+    tooAmbiguous: asBoolean(entry.too_ambiguous, `${path}.too_ambiguous`),
+  };
+}
+
+export function toRecordMarksResult(value: unknown): RecordMarksResult {
+  const body = asRecord(value, "marks");
+  return {
+    code: asString(body.code, "marks.code"),
+    sessionId: asString(body.session_id, "marks.session_id"),
+    marksRecorded: asNumber(body.marks_recorded, "marks.marks_recorded"),
+    attemptsDerived: asNumber(body.attempts_derived, "marks.attempts_derived"),
+    banked: asBoolean(body.banked, "marks.banked"),
+    bounds: asArray(body.bounds, "marks.bounds").map((item, index) =>
+      toMarkBounds(item, `marks.bounds[${index.toString()}]`),
+    ),
+  };
+}
+
+/**
+ * Record marks, or — with `dryRun` — find out what they would imply without writing.
+ *
+ * The dry run is what lets the screen warn a teacher that a middling mark cannot settle
+ * mastery, at the moment they type it rather than after it is saved.
+ */
+export async function recordMarks(
+  code: string,
+  marks: readonly Mark[],
+  options: { dryRun?: boolean } = {},
+): Promise<RecordMarksResult> {
+  return toRecordMarksResult(
+    await request(`/learners/${encodeURIComponent(code)}/marks`, {
+      method: "POST",
+      body: JSON.stringify({
+        marks: marks.map((mark) => ({
+          component_id: mark.componentId,
+          score: mark.score,
+          out_of: mark.outOf,
+        })),
+        dry_run: options.dryRun ?? false,
+      }),
+    }),
+  );
+}
+
+export async function fetchLearnerMarks(code: string): Promise<RecordedMark[]> {
+  const body = asRecord(await request(`/learners/${encodeURIComponent(code)}/marks`), "marks");
+  return asArray(body.marks, "marks.marks").map((item, index) => {
+    const path = `marks.marks[${index.toString()}]`;
+    const entry = asRecord(item, path);
+    return {
+      componentId: asString(entry.component_id, `${path}.component_id`),
+      score: asNumber(entry.score, `${path}.score`),
+      outOf: asNumber(entry.out_of, `${path}.out_of`),
+      percentage: asNumber(entry.percentage, `${path}.percentage`),
+      sessionId: asString(entry.session_id, `${path}.session_id`),
+      recordedAt: asString(entry.recorded_at, `${path}.recorded_at`),
+    };
+  });
 }
 
 export async function fetchLearnerEvidence(code: string): Promise<LearnerEvidence> {

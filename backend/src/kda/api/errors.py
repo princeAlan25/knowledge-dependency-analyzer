@@ -16,6 +16,7 @@ from kda.features.knowledge_graph import ComponentNotInGraphError, KnowledgeGrap
 from kda.features.learners import (
     EmptyAttemptSequenceError,
     InvalidLearnerCodeError,
+    InvalidMarkError,
     LearnerCodeInUseError,
     NoRecordedEvidenceError,
     UnknownComponentError,
@@ -89,6 +90,11 @@ def register_error_handlers(app: FastAPI) -> None:
     async def _bad_code(request: Request, error: InvalidLearnerCodeError) -> JSONResponse:
         del request
         return _problem(422, "invalid_learner_code", str(error))
+
+    @app.exception_handler(InvalidMarkError)
+    async def _bad_mark(request: Request, error: InvalidMarkError) -> JSONResponse:
+        del request
+        return _problem(422, "invalid_mark", str(error))
 
     @app.exception_handler(EmptyAttemptSequenceError)
     async def _empty_attempts(request: Request, error: EmptyAttemptSequenceError) -> JSONResponse:
