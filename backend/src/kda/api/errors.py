@@ -13,6 +13,14 @@ from kda.features.backward_tracing import (
 )
 from kda.features.curriculum_authoring.errors import UnknownSubDomainError
 from kda.features.knowledge_graph import ComponentNotInGraphError, KnowledgeGraphError
+from kda.features.learners import (
+    EmptyAttemptSequenceError,
+    InvalidLearnerCodeError,
+    LearnerCodeInUseError,
+    NoRecordedEvidenceError,
+    UnknownComponentError,
+    UnknownLearnerError,
+)
 from kda.features.mastery import MasteryBackendError
 from kda.features.mastery.errors import (
     InsufficientOpportunitiesError,
@@ -57,6 +65,42 @@ def register_error_handlers(app: FastAPI) -> None:
     async def _unknown_sub_domain(request: Request, error: UnknownSubDomainError) -> JSONResponse:
         del request
         return _problem(404, "unknown_sub_domain", str(error))
+
+    @app.exception_handler(UnknownLearnerError)
+    async def _unknown_learner(request: Request, error: UnknownLearnerError) -> JSONResponse:
+        del request
+        return _problem(404, "unknown_learner", str(error))
+
+    @app.exception_handler(UnknownComponentError)
+    async def _unknown_recorded_component(
+        request: Request, error: UnknownComponentError
+    ) -> JSONResponse:
+        del request
+        return _problem(404, "unknown_component", str(error))
+
+    @app.exception_handler(LearnerCodeInUseError)
+    async def _code_in_use(request: Request, error: LearnerCodeInUseError) -> JSONResponse:
+        del request
+        # 409 rather than 422: the request is valid and the conflict is with the current state
+        # of the system, which is exactly what a client should retry with a different code.
+        return _problem(409, "learner_code_in_use", str(error))
+
+    @app.exception_handler(InvalidLearnerCodeError)
+    async def _bad_code(request: Request, error: InvalidLearnerCodeError) -> JSONResponse:
+        del request
+        return _problem(422, "invalid_learner_code", str(error))
+
+    @app.exception_handler(EmptyAttemptSequenceError)
+    async def _empty_attempts(request: Request, error: EmptyAttemptSequenceError) -> JSONResponse:
+        del request
+        return _problem(422, "empty_attempt_sequence", str(error))
+
+    @app.exception_handler(NoRecordedEvidenceError)
+    async def _no_evidence(request: Request, error: NoRecordedEvidenceError) -> JSONResponse:
+        del request
+        # 422 for the same reason as insufficient opportunities: the request is well formed and
+        # the data cannot answer it, which the caller is entitled to be told plainly.
+        return _problem(422, "no_recorded_evidence", str(error))
 
     @app.exception_handler(TraceDepthExceededError)
     async def _depth(request: Request, error: TraceDepthExceededError) -> JSONResponse:

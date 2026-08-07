@@ -216,3 +216,235 @@ export interface StudentMastery {
    */
   readonly assessed: readonly MasteryState[];
 }
+
+/**
+ * The learner register, and the evidence a teacher records against it.
+ *
+ * A registered learner carries no personal data: a code the teacher assigned, a year group and
+ * a class label. The mapping from code to child stays in the teacher's own register, which is
+ * data minimisation under Law No. 058/2021 built in rather than bolted on.
+ */
+export type YearGroup = "S1" | "S2" | "S3";
+
+export interface RegisteredLearner {
+  readonly code: string;
+  readonly yearGroup: YearGroup;
+  readonly classLabel: string;
+  readonly note: string;
+  readonly registeredAt: string;
+}
+
+/** One concept and what the learner did at it, in the order it happened. */
+export interface ConceptOutcomes {
+  readonly componentId: string;
+  readonly outcomes: readonly boolean[];
+}
+
+export interface RecordedAttempt {
+  readonly componentId: string;
+  readonly ordinal: number;
+  readonly correct: boolean;
+  readonly sessionId: string;
+  readonly recordedAt: string;
+}
+
+export interface RecordAttemptsResult {
+  readonly code: string;
+  readonly sessionId: string;
+  readonly recorded: number;
+  readonly correct: number;
+  readonly attempts: readonly RecordedAttempt[];
+}
+
+export interface ConceptEvidence {
+  readonly componentId: string;
+  readonly recorded: number;
+  readonly correct: number;
+  /** Attempts an earlier diagnosis already used. They are not offered to a later one. */
+  readonly consumed: number;
+  readonly unseen: number;
+}
+
+export interface LearnerEvidence {
+  readonly code: string;
+  readonly totalRecorded: number;
+  readonly totalUnseen: number;
+  readonly concepts: readonly ConceptEvidence[];
+}
+
+export interface ConceptVerdict {
+  readonly componentId: string;
+  readonly prior: number;
+  readonly posterior: number;
+  readonly mastered: boolean;
+  readonly probesServed: number;
+  readonly evidence: EvidenceSource;
+  readonly discriminability: number;
+  readonly weak: boolean;
+  /** Nothing was left to ask here. Not the same as failing it. */
+  readonly ranOutOfEvidence: boolean;
+}
+
+export interface Diagnosis {
+  readonly code: string;
+  readonly failedComponentId: string;
+  readonly haltReason: string;
+  readonly gapComponentId: string | null;
+  readonly threshold: number;
+  readonly visited: number;
+  readonly probesServed: number;
+  readonly budgetExhausted: boolean;
+  readonly weakVerdicts: number;
+  readonly gapIsWeak: boolean;
+  /**
+   * False when nothing was recorded at the named gap, so its number is the population prior
+   * rather than a measurement of this learner. The difference between a finding and a guess.
+   */
+  readonly gapRestedOnEvidence: boolean;
+  readonly unevidenced: readonly string[];
+  readonly sessionId: string;
+  readonly banked: boolean;
+  readonly steps: readonly ConceptVerdict[];
+}
+
+/**
+ * Evaluation results, read back from the artifacts the scripts under `evaluation/` write.
+ *
+ * Deliberately close to the artifact format. These are the numbers that go into the thesis,
+ * and a contract that summarised them would make this screen a second, lossier record of a
+ * run. Every field below exists in a file on disk.
+ */
+export interface DatasetProvenance {
+  readonly name: string;
+  readonly rows: number;
+  readonly problemLogSha256: string;
+  readonly reducedParquetSha256: string;
+  readonly reducedByCommit: string;
+}
+
+export interface RunProvenance {
+  readonly artifact: string;
+  readonly study: string;
+  readonly commit: string;
+  /** False when the commit ends -dirty: the code that ran is not the code that commit holds. */
+  readonly reproducible: boolean;
+  readonly seed: number;
+  readonly startedUtc: string;
+  readonly durationSeconds: number;
+  readonly dataset: DatasetProvenance;
+}
+
+export interface PredictiveMetrics {
+  readonly weightedComponentAuc: number;
+  readonly meanComponentAuc: number;
+  readonly medianComponentAuc: number;
+  readonly pooledAuc: number;
+  readonly rmse: number;
+  readonly componentsScored: number;
+  readonly componentsSkipped: number;
+  readonly predictions: number;
+}
+
+export interface Preprocessing {
+  readonly splitUnit: string;
+  readonly heldoutFraction: number;
+  readonly minimumStudents: number;
+  readonly minimumSequence: number;
+  readonly numFits: number;
+  readonly componentsInLog: number;
+  readonly componentsFittable: number;
+  readonly componentsTargeted: number;
+}
+
+export interface ComponentAccuracy {
+  readonly component: string;
+  readonly auc: number;
+  readonly rmse: number;
+  readonly predictions: number;
+  readonly testStudents: number;
+  readonly trainStudents: number;
+  readonly guesses: number;
+  readonly slips: number;
+  readonly prior: number;
+  readonly learns: number;
+}
+
+export interface PredictiveAccuracyRun {
+  readonly provenance: RunProvenance;
+  readonly partial: boolean;
+  readonly metrics: PredictiveMetrics;
+  readonly preprocessing: Preprocessing;
+  readonly perComponent: readonly ComponentAccuracy[];
+}
+
+export interface GapParameters {
+  readonly n: number;
+  readonly guesses: number;
+  readonly slips: number;
+  readonly prior: number;
+  readonly learns: number;
+}
+
+export interface BudgetPoint {
+  readonly budget: number;
+  readonly trials: number;
+  readonly exact: number;
+  readonly exactRate: number;
+  readonly exactRateLow: number;
+  readonly exactRateHigh: number;
+  readonly meanProbes: number;
+  readonly medianProbes: number;
+  readonly meanVisited: number;
+  readonly budgetExhausted: number;
+  readonly fittedTrials: number;
+  readonly fittedExact: number;
+  readonly pooledTrials: number;
+  readonly pooledExact: number;
+  /** Null where the run did not record it. Never zero-filled: a zero would read as measured. */
+  readonly verdicts: Readonly<Record<string, number>> | null;
+  readonly gapParametersByVerdict: Readonly<Record<string, GapParameters>> | null;
+}
+
+export interface ThresholdSweep {
+  readonly threshold: number;
+  readonly perBudget: readonly BudgetPoint[];
+}
+
+export interface GapLocalisationConfiguration {
+  readonly learnersRequested: number;
+  readonly learnersSimulated: number;
+  readonly thresholds: readonly number[];
+  readonly budgets: readonly number[];
+  readonly referenceThreshold: number;
+  readonly probesPerComponent: number;
+  readonly responsesPerComponent: number;
+  readonly minimumEstimableAncestors: number;
+  readonly componentsInGraph: number;
+  readonly edgesInGraph: number;
+  readonly candidateFailedComponents: number;
+  readonly parametersFitted: number;
+  readonly parametersPooled: number;
+}
+
+export interface GapLocalisationRun {
+  readonly provenance: RunProvenance;
+  readonly configuration: GapLocalisationConfiguration;
+  readonly perThreshold: readonly ThresholdSweep[];
+}
+
+export interface NotMeasured {
+  readonly study: string;
+  readonly reason: string;
+}
+
+export interface UnreadableArtifact {
+  readonly artifact: string;
+  readonly reason: string;
+}
+
+export interface EvaluationResults {
+  readonly predictiveAccuracy: readonly PredictiveAccuracyRun[];
+  readonly gapLocalisation: readonly GapLocalisationRun[];
+  readonly notMeasured: readonly NotMeasured[];
+  readonly unreadable: readonly UnreadableArtifact[];
+}

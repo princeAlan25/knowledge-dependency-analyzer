@@ -8,27 +8,44 @@ rebuild them against its own database.
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import replace
 from functools import lru_cache
+from pathlib import Path
+from uuid import uuid4
 
 from kda.domain import KnowledgeComponentId, Probability
-from kda.features.backward_tracing import BackwardTracer
+from kda.features.backward_tracing import BackwardTracer, TraceStep
 from kda.features.concept_bank import (
     ConceptBankEntry,
     SqlAlchemyConceptBankRepository,
     seed_priors,
 )
+from kda.features.concept_bank.bank import entries_from_session, probes_already_served
 from kda.features.concept_bank.journey import (
     UNCLASSIFIED,
     ComponentPlacement,
     LearnerJourney,
     LearnerSummary,
     build_journey,
+    observations_from_session,
 )
 from kda.features.concept_bank.router import BankReader, JourneyReader, LearnerLister
 from kda.features.curriculum_authoring.repository import (
     CurriculumRepository,
     SqlAlchemyCurriculumRepository,
 )
+from kda.features.diagnostics.probes import ReplayProbeSource
+from kda.features.diagnostics.session import ProbingMasteryProvider
 from kda.features.knowledge_graph import PrerequisiteGraph, SqlAlchemyKnowledgeGraphRepository
+from kda.features.knowledge_graph.errors import ComponentNotInGraphError
+from kda.features.learners import (
+    ConceptEvidence,
+    ConceptVerdict,
+    DiagnosisOutcome,
+    DiagnosisRunner,
+    EvidenceReader,
+    LearnerRepository,
+    NoRecordedEvidenceError,
+    SqlAlchemyLearnerRepository,
+)
 from kda.features.mastery.provider import StoredParameterMasteryProvider
 from kda.features.mastery.repository import (
     FITTED,
@@ -100,6 +117,198 @@ def _known_learners() -> Sequence[LearnerSummary]:
 
 def get_learner_lister() -> LearnerLister:
     return _known_learners
+
+
+def get_evaluation_results_dir() -> Path:
+    """Not cached: an evaluation run started from a terminal should appear on a page refresh.
+
+    The directory is read on every request, which costs a directory listing and a few JSON
+    parses. That is the right trade for a screen whose whole purpose is to show what the last
+    run produced.
+    """
+    return get_settings().evaluation_results_dir
+
+
+def get_learner_repository() -> Iterator[LearnerRepository]:
+    """A repository per request, on its own session, for the same reason as the curriculum's.
+
+    Registrations and recorded attempts are written as a teacher works, so unlike the graph
+    and the parameters this is not read-mostly.
+    """
+    with session_scope() as session:
+        yield SqlAlchemyLearnerRepository(session)
+
+
+def get_reserved_codes() -> frozenset[str]:
+    """Identifiers already answering to something, which a new registration must not reuse.
+
+    The dataset's own learners hold Concept Bank entries without ever having been registered.
+    Registering over one would merge a real child's evidence with a dataset learner's in the
+    same rows, and nothing would raise - the posteriors would simply stop being about either.
+
+    Read live rather than cached: the set grows whenever a session banks, and a stale copy
+    would let exactly the collision this exists to prevent through.
+    """
+    with session_scope() as session:
+        return frozenset(
+            summary.student_id
+            for summary in SqlAlchemyConceptBankRepository(session).known_students()
+        )
+
+
+@lru_cache(maxsize=1)
+def get_known_components() -> frozenset[str]:
+    """Concept identifiers a recorded attempt may name.
+
+    Checked before the write rather than left to the foreign key. The constraint does catch a
+    bad identifier, but as an IntegrityError reaching the caller as a 500 with a database
+    traceback, which tells a teacher who mistyped a concept name nothing. Cached with the
+    graph, since it is the same data and changes only when ingestion runs again.
+    """
+    return frozenset(str(component) for component in get_graph().components)
+
+
+def _evidence_for(code: str) -> Sequence[ConceptEvidence]:
+    """What has been recorded for this learner, against what earlier sessions consumed."""
+    with session_scope() as session:
+        attempts = SqlAlchemyLearnerRepository(session).attempts_for(code)
+        banked = SqlAlchemyConceptBankRepository(session).for_student(code)
+
+    consumed = probes_already_served(banked)
+    recorded: dict[KnowledgeComponentId, list[bool]] = {}
+    for attempt in attempts:
+        recorded.setdefault(attempt.component, []).append(attempt.correct)
+
+    return [
+        ConceptEvidence(
+            component=str(component),
+            recorded=len(outcomes),
+            correct=sum(1 for correct in outcomes if correct),
+            consumed=consumed.get((code, component), 0),
+        )
+        for component, outcomes in sorted(recorded.items())
+    ]
+
+
+def get_evidence_reader() -> EvidenceReader:
+    return _evidence_for
+
+
+def run_recorded_diagnosis(
+    *,
+    code: str,
+    failed_component: str,
+    budget: int,
+    probes_per_component: int,
+    dry_run: bool,
+) -> DiagnosisOutcome:
+    """One diagnostic session driven by a learner's recorded answers.
+
+    This is the same pipeline the session CLI runs, with one substitution: the probe source
+    replays what a teacher typed in rather than what the Junyi log holds. Everything after
+    that point - the BKT update, the walk, the halt, the bank write, the journey entry - is
+    the code path the dataset-backed sessions already use, so there is no second
+    implementation to keep in step.
+    """
+    settings = get_settings()
+    threshold = Probability(settings.mastery_threshold)
+    failed = KnowledgeComponentId(failed_component)
+
+    graph = get_graph()
+    if failed not in graph:
+        raise ComponentNotInGraphError(failed)
+
+    with session_scope() as session:
+        responses = SqlAlchemyLearnerRepository(session).responses_for(code)
+        banked = SqlAlchemyConceptBankRepository(session).for_student(code)
+
+    if not responses:
+        raise NoRecordedEvidenceError(code)
+
+    stored = get_parameters()
+    fitted = {c: entry.parameters for c, entry in stored.items() if entry.source == FITTED}
+    seeded = seed_priors({c: e.parameters for c, e in stored.items()}, banked)
+    parameters = {
+        component: replace(entry, parameters=seeded[component])
+        for component, entry in stored.items()
+    }
+
+    probes = ReplayProbeSource(responses, already_served=probes_already_served(banked))
+    provider = ProbingMasteryProvider(
+        stored=parameters,
+        pooled=pool_parameters(fitted),
+        probes=probes,
+        threshold=threshold,
+        student_id=code,
+        budget=budget,
+        per_component=probes_per_component,
+    )
+    result = BackwardTracer(
+        graph=graph,
+        mastery=provider,
+        threshold=threshold,
+        weak_discriminability=Probability(settings.weak_discriminability),
+    ).trace(code, failed)
+
+    session_id = uuid4().hex
+    if not dry_run:
+        entries = entries_from_session(code, provider.record.assessments, threshold)
+        observations = observations_from_session(provider.record.assessments, threshold)
+        with session_scope() as session:
+            repository = SqlAlchemyConceptBankRepository(session)
+            # Both together: the entry says where the learner now stands and seeds their next
+            # prior; the observations say how they got there. One without the other loses
+            # either the history or the ability to seed.
+            repository.upsert_all(entries)
+            repository.record_assessments(code, session_id, observations)
+
+    weak_by_component = {step.component: step for step in result.steps}
+    return DiagnosisOutcome(
+        code=code,
+        failed_component=str(failed),
+        halt_reason=result.halt_reason.value,
+        gap_component=None if result.gap is None else str(result.gap),
+        threshold=threshold.value,
+        visited=result.visited,
+        probes_served=provider.record.probes_served,
+        budget_exhausted=provider.record.budget_exhausted,
+        weak_verdicts=len(result.weak_steps),
+        gap_is_weak=result.gap_is_weak,
+        session_id=session_id,
+        banked=not dry_run,
+        steps=tuple(
+            ConceptVerdict(
+                component=str(assessment.component),
+                prior=assessment.prior.value,
+                posterior=assessment.posterior.value,
+                mastered=assessment.posterior.exceeds(threshold),
+                probes_served=assessment.probes_served,
+                evidence=assessment.evidence.value,
+                discriminability=_discriminability_of(weak_by_component, assessment.component),
+                weak=_is_weak(weak_by_component, assessment.component),
+                ran_out_of_evidence=assessment.exhausted,
+            )
+            for assessment in provider.record.assessments
+        ),
+    )
+
+
+def _discriminability_of(
+    steps: Mapping[KnowledgeComponentId, TraceStep], component: KnowledgeComponentId
+) -> float:
+    step = steps.get(component)
+    return 1.0 if step is None else step.discriminability.value
+
+
+def _is_weak(
+    steps: Mapping[KnowledgeComponentId, TraceStep], component: KnowledgeComponentId
+) -> bool:
+    step = steps.get(component)
+    return False if step is None else step.weak
+
+
+def get_diagnosis_runner() -> DiagnosisRunner:
+    return run_recorded_diagnosis
 
 
 def get_curriculum_repository() -> Iterator[CurriculumRepository]:

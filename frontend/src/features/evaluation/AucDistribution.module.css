@@ -1,0 +1,76 @@
+.figure {
+  margin: 0;
+  position: relative;
+  min-width: 0;
+}
+
+.svg {
+  width: 100%;
+  height: auto;
+  display: block;
+  overflow: visible;
+}
+
+.gridline {
+  stroke: var(--grid);
+  stroke-width: 1;
+}
+
+.axis {
+  stroke: var(--axis);
+  stroke-width: 1;
+}
+
+.tick,
+.axisLabel {
+  fill: var(--ink-muted);
+  font-size: 10.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.axisLabel {
+  font-variant-numeric: normal;
+}
+
+.bar {
+  fill: var(--series-1);
+}
+
+/* A reference rule, not data: dashed, in ink rather than a series colour. */
+.headline {
+  stroke: var(--ink-secondary);
+  stroke-width: 1;
+  stroke-dasharray: 4 4;
+}
+
+.headlineLabel {
+  fill: var(--ink-secondary);
+  font-size: 10.5px;
+  font-weight: 500;
+}
+
+.tooltip {
+  position: absolute;
+  top: 0.4rem;
+  right: 0.4rem;
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow);
+  padding: 0.45rem 0.65rem;
+  font-size: 0.78rem;
+  color: var(--ink-secondary);
+  pointer-events: none;
+  max-width: 18rem;
+}
+
+.tooltipRow {
+  margin: 0;
+  line-height: 1.45;
+}
+
+.note {
+  margin: 0.5rem 0 0;
+  font-size: 0.78rem;
+  color: var(--ink-muted);
+}
