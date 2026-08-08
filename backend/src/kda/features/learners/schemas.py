@@ -124,15 +124,26 @@ class MarkBoundsResponse(BaseModel):
 
     A mark records how many answers were right, never the order. Bayesian Knowledge Tracing
     weighs later answers more heavily than earlier ones, so the same mark can imply very
-    different estimates: on this system's mean fitted parameters, 5 out of 10 spans 0.18 to
-    0.98. The bounds are reported rather than the assumption being made quietly.
+    different estimates: on this system's real fitted parameters, 5 of 10 on one concept spans
+    0.16 to 0.90 and 3 of 8 on another spans 0.12 to 0.94.
+
+    These are two concrete orderings - every right answer first, and every right answer last -
+    not proven bounds. Within the band real fits occupy they do bracket every interleaving, and
+    a property test holds that; outside it they do not, and no claim is made. The disagreement
+    between them is therefore a lower bound on the ambiguity, which is the safe direction: this
+    may understate how little a mark settles and will not overstate it.
     """
 
     component_id: str
     score: int
     out_of: int
-    lowest: float = Field(description="If every right answer came first")
-    highest: float = Field(description="If every right answer came last")
+    lowest: float = Field(
+        description=(
+            "The lower of the two bunched orderings - all right answers first, and all last. "
+            "Which of the two that is depends on the concept's parameters, so it is not stated."
+        )
+    )
+    highest: float = Field(description="The higher of the same two orderings")
     assumed: float = Field(
         description="What the system will use: the right answers spread evenly through the set"
     )

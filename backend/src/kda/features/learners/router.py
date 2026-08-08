@@ -40,6 +40,12 @@ from kda.features.learners.service import (
 )
 
 RepositoryProvider = Callable[[], Iterator[LearnerRepository]]
+
+# Resolved through `Depends` rather than called directly in the handlers. Both read live state -
+# the identifiers already in use, and the concepts in the graph - so calling them inline would
+# make them unoverridable, and every test of this router would need a database. That is exactly
+# what happened: the API tests passed only while Postgres was up, and failed the moment it was
+# not, having been testing the real graph all along.
 CodeSetProvider = Callable[[], frozenset[str]]
 
 
@@ -76,6 +82,7 @@ def build_router(
     def register_learner(
         request: RegisterLearnerRequest,
         repository: Annotated[LearnerRepository, Depends(repository_provider)],
+        reserved: Annotated[frozenset[str], Depends(reserved_codes)],
     ) -> LearnerResponse:
         learner = register(
             repository,
@@ -83,7 +90,7 @@ def build_router(
             year_group=request.year_group,
             class_label=request.class_label,
             note=request.note,
-            reserved=reserved_codes(),
+            reserved=reserved,
         )
         return LearnerResponse.of(learner)
 
@@ -127,6 +134,7 @@ def build_router(
         code: str,
         request: RecordAttemptsRequest,
         repository: Annotated[LearnerRepository, Depends(repository_provider)],
+        known: Annotated[frozenset[str], Depends(known_components)],
     ) -> RecordAttemptsResponse:
         """POST rather than PUT: each sitting adds to the record, it does not replace it.
 
@@ -144,7 +152,7 @@ def build_router(
                 )
                 for entry in request.concepts
             ],
-            known_components=known_components(),
+            known_components=known,
         )
         return RecordAttemptsResponse(
             code=code,
@@ -168,6 +176,7 @@ def build_router(
         code: str,
         request: RecordMarksRequest,
         repository: Annotated[LearnerRepository, Depends(repository_provider)],
+        known: Annotated[frozenset[str], Depends(known_components)],
     ) -> RecordMarksResponse:
         """Marks are how a teacher already writes scores down, so marks go in.
 
@@ -202,7 +211,7 @@ def build_router(
             repository,
             code=learner.code,
             marks=marks,
-            known_components=known_components(),
+            known_components=known,
         )
         return RecordMarksResponse(
             code=learner.code,
