@@ -18,7 +18,7 @@ import { CurriculumReviewPage } from "@pages/CurriculumReviewPage";
 import { DashboardPage } from "@pages/DashboardPage";
 import { EnrolPage } from "@pages/EnrolPage";
 import { EvaluationPage } from "@pages/EvaluationPage";
-import { LearnerPage } from "@pages/LearnerPage";
+import { LearnerWorkspacePage } from "@pages/LearnerWorkspacePage";
 import { RecordPage } from "@pages/RecordPage";
 
 const ROUTES = {
@@ -28,9 +28,9 @@ const ROUTES = {
     element: <DashboardPage />,
   },
   "#/learner": {
-    title: "Learner profile",
-    subtitle: "Everything observed about one learner, in the order it happened",
-    element: <LearnerPage />,
+    title: "Learners",
+    subtitle: "Open as many as you are working with; everything recorded about each, in one place",
+    element: <LearnerWorkspacePage />,
   },
   "#/enrol": {
     title: "Add a learner",
@@ -73,7 +73,7 @@ const NAV: readonly NavGroup[] = [
     heading: "Diagnose",
     items: [
       { route: "/", label: "Diagnosis", glyph: "◎" },
-      { route: "/learner", label: "Learner profile", glyph: "◍" },
+      { route: "/learner", label: "Learners", glyph: "◍" },
     ],
   },
   {

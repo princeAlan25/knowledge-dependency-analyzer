@@ -896,6 +896,55 @@ temperature zero, and free-tier models are revised and withdrawn without notice.
 sweep writes is what every later stage reads, so the thesis reports what was actually said
 rather than what the model would say today. See ADR-0009.
 
+### The learner workspace
+
+**What it does.** Holds several learners open at once, each in its own tab, and gathers
+everything recorded about one of them in a single place. `#/learner`.
+
+**Why tabs.** A teacher works through a group, not a person: they open three learners, compare,
+come back. A single-selection screen makes that a repeated search. The open set is kept locally
+so it survives a reload, because losing it on a refresh is the reason people keep spreadsheets
+instead.
+
+**The layout answers three questions in order** — who is this, how are they doing, what happens
+next. The rail holds identity and does not move. The spotlight leads with four figures, then the
+trend, then the detail, because this screen is scanned rather than read.
+
+**What is on it, and what each is drawn from:**
+
+| Panel | Source |
+|---|---|
+| Identity rail | The register, plus banked concepts and last seen from the journey |
+| Four figures | Concepts learned, answers on file, answers still usable, sessions |
+| Mastery trend | Each session's mean posterior, with a faint line per concept |
+| Concept by concept | Latest posterior per concept, with what the verdict rests on |
+| Most recent session | Every prior → posterior move in that sitting |
+| Needs attention | Concepts whose recorded answers a diagnosis has already used up |
+
+**Three things it does that the panel will ask about.**
+
+*Every bar carries the decision line.* In the concept table the 95% threshold is drawn on each
+bar, so concepts are read against the same decision rather than against one another.
+
+*The trend shows the average and the concepts behind it.* A bold mean with faint per-concept
+lines underneath. A mean that holds steady while one concept climbs and another falls looks
+like nothing happening, and the faint lines are what stop that reading.
+
+*It refuses to overclaim.* One session is not a trend, and the chart says so rather than drawing
+a line through a single point. Verdicts resting on pooled parameters are chipped as such.
+Concepts with no answers left are flagged before a diagnosis is run, not after it has quietly
+fallen back to population priors there.
+
+**No invented structure.** There is no attendance, no behaviour, no grade average and no
+timetable, because none of those exist in the data. Scaffolding with nothing behind it would
+imply the system tracks things it does not, which is the easiest way to lose a viva.
+
+**A bug this found.** The API tests were passing only because Postgres happened to be running.
+`reserved_codes` and `known_components` were handed to the learners router as plain function
+references rather than through `Depends`, so `dependency_overrides` never applied and the router
+called the live ones — the tests had been exercising the real 835-concept graph all along. Both
+now resolve through `Depends`, and the router's tests pass with the database down.
+
 ### The learner register, and recording what a learner answered
 
 **What it does.** Enrols a learner under a code, takes the answers a teacher observed, and runs

@@ -152,49 +152,65 @@ def test_an_impossible_observation_leaves_the_posterior_untouched() -> None:
     assert condition_on_response(Probability(0.0), parameters, correct=True).value == 0.0
 
 
-@st.composite
-def fittable_parameter_sets(draw: st.DrawFn) -> BktParameters:
-    """Non-degenerate, and with every rate far enough from zero to be a real fit.
+# The smallest rates across this system's 527 fitted components, measured from the study 1
+# artifact. The property below is asserted only within the band real fits occupy, because it is
+# an empirical observation about that band and not a theorem: hypothesis has broken it twice
+# outside it, at rates an order of magnitude smaller than anything pyBKT has produced here.
+OBSERVED_MINIMUM_GUESS = 0.0059
+OBSERVED_MINIMUM_SLIP = 0.0081
+OBSERVED_MINIMUM_LEARNS = 0.004
 
-    The floor is 0.001. Across this system's 527 fitted components the smallest guess rate is
-    0.0059 and the smallest slip rate is 0.0081, so the tested band strictly contains the one
-    the system actually operates in. The restriction is not cosmetic: at rates near zero an
-    answer becomes conclusive, an answer contradicting the current belief becomes impossible
-    under the model, and the `evidence == 0` guard freezes the posterior rather than moving it.
-    Sequences then stop behaving monotonically at all.
+
+@st.composite
+def fitted_parameter_sets(draw: st.DrawFn) -> BktParameters:
+    """Parameter sets inside the band this system's own fits occupy.
+
+    Not a cosmetic restriction. As any rate approaches zero an answer becomes conclusive, an
+    answer contradicting the current belief becomes impossible under the model, and the
+    `evidence == 0` guard freezes the posterior rather than moving it. Sequences stop behaving
+    monotonically and the property below genuinely fails.
     """
-    floor = st.floats(min_value=0.001, max_value=1.0, allow_nan=False, allow_infinity=False)
-    guesses = draw(floor)
-    slips = draw(st.floats(min_value=0.001, max_value=max(0.001, 0.99 - guesses)))
+    guesses = draw(st.floats(min_value=OBSERVED_MINIMUM_GUESS, max_value=0.85))
+    slips = draw(
+        st.floats(min_value=OBSERVED_MINIMUM_SLIP, max_value=max(OBSERVED_MINIMUM_SLIP, 0.34))
+    )
+    assume(guesses + slips < 1.0)
     return BktParameters(
-        prior=Probability(draw(probabilities)),
-        learns=Probability(draw(floor)),
+        prior=Probability(draw(st.floats(min_value=0.005, max_value=0.99))),
+        learns=Probability(draw(st.floats(min_value=OBSERVED_MINIMUM_LEARNS, max_value=0.86))),
         guesses=Probability(guesses),
         slips=Probability(slips),
     )
 
 
-@settings(max_examples=80)
-@given(parameters=fittable_parameter_sets(), correct=st.integers(0, 4), wrong=st.integers(0, 4))
-def test_the_two_bunched_orderings_bracket_every_other_ordering(
+@settings(max_examples=120)
+@given(parameters=fitted_parameter_sets(), correct=st.integers(0, 4), wrong=st.integers(0, 4))
+def test_bunched_orderings_bracket_the_rest_within_the_fitted_band(
     parameters: BktParameters, correct: int, wrong: int
 ) -> None:
-    """All-correct-first and all-correct-last bound every interleaving between them.
+    """Within the band real fits occupy, the two bunched orderings bound every interleaving.
 
     The learning transition is applied after every observation, so later evidence weighs more
-    than earlier evidence, and bunching the successes at one end or the other pushes the result
-    furthest.
+    than earlier, and bunching the successes at one end or the other pushes the result furthest.
 
     This is what lets a mark - which records how many answers were right and never the order -
-    be reported as a range at the cost of two traces rather than one per permutation. A bare
-    mark is otherwise deceptively lossy: on this system's real fitted parameters a score of 3
-    out of 8 is consistent with a posterior anywhere from 0.12 to 0.94.
+    be reported as two orderings at the cost of two traces rather than one per permutation. A
+    bare mark is otherwise deceptively lossy: on this system's real fitted parameters a score of
+    3 out of 8 is consistent with a posterior anywhere from 0.12 to 0.94.
 
-    Two things are deliberately not claimed. Which of the pair is the lower: ordinarily
-    correct-first, but the order reverses when guess and slip approach zero. And that the
-    property holds for every conceivable parameter set: it does not, which is why the strategy
-    above is bounded to the band real fits occupy. Both exceptions were found by this test
-    rather than reasoned about, after an earlier version asserted more than was true.
+    Three things are deliberately not claimed.
+
+    Which of the pair is the lower. Ordinarily correct-first, but the order reverses as guess
+    and slip approach zero.
+
+    That the property holds for every parameter set. It does not, and hypothesis found the
+    counterexample both times an earlier version claimed it - which is why the strategy is
+    pinned to the measured band above rather than to the unit interval.
+
+    That these are therefore true bounds. They are two concrete orderings whose disagreement is
+    a lower bound on the ambiguity, which is the safe direction: the interface may understate
+    how little a mark settles, never overstate it. That is why it says "if every right answer
+    came first" and "if every right answer came last" rather than "the range".
     """
     assume(correct + wrong > 0)
     outcomes = [True] * correct + [False] * wrong

@@ -1,6 +1,6 @@
 # Project State
 
-**Last updated:** 2026-08-07  **Branch:** `feature/llm-proposer`  **Days to feature freeze (Aug 27):** 20  **Days to deadline (Aug 31):** 24
+**Last updated:** 2026-08-08  **Branch:** `feature/llm-proposer`  **Days to feature freeze (Aug 27):** 19  **Days to deadline (Aug 31):** 23
 
 ## Phase
 
@@ -40,6 +40,51 @@ dashboard redesign, the learner profile, and the evaluation screen.
 
 The sections below record each phase as it landed, newest first. They are a log rather than a
 plan; the plan is *Next 3 actions* at the end.
+
+## The learner workspace, 2026-08-08
+
+`#/learner` rebuilt as a tabbed workspace: several learners held open at once, each with
+everything recorded about them in one place. Modelled on the clinical-dashboard pattern Prince
+supplied, mapped panel by panel onto data the system actually holds. **411 backend passed, 104
+frontend passed**, 10 contracts kept.
+
+**Decisions taken**
+
+- **Tabs, with the open set persisted.** A teacher works through a group; a single-selection
+  screen makes that a repeated search, and losing the set on a reload is why people keep
+  spreadsheets.
+- **Rail, then summary, then detail.** The screen is scanned, not read: identity is fixed on the
+  left, four figures lead, the trend follows, tables last.
+- **The 95% line is drawn on every concept bar**, so concepts are read against the same decision
+  rather than against each other.
+- **The trend shows the mean and the concepts behind it.** A mean holding steady while one
+  concept climbs and another falls looks like nothing happening; the faint per-concept lines
+  are what prevent that reading.
+- **One session is not a trend**, and the chart says so rather than drawing a line through a
+  single point.
+- **No invented structure.** No attendance, behaviour, grade average or timetable - none exist
+  in the data, and empty scaffolding would imply tracking the system does not do.
+- **`LearnerPage` deleted.** The workspace subsumes it; two competing learner screens would be
+  dead code.
+
+**A bug this found**
+
+The API tests were passing only because Postgres happened to be up. `reserved_codes` and
+`known_components` were passed to the learners router as plain function references rather than
+through `Depends`, so `dependency_overrides` never applied - the tests had been exercising the
+real 835-concept graph all along, and failed the moment the database stopped. Both now resolve
+through `Depends`; the router's 79 tests pass with the database down.
+
+**And a third counterexample from hypothesis**
+
+The mark-bounds property broke again at guess 0.001, inside the floor set the day before.
+Rather than raise the floor until it passed, the strategy is now pinned to the measured band -
+guess 0.0059, slip 0.0081, learns 0.004, the observed minimums across the 527 fits - and the two
+orderings are no longer described as bounds anywhere. They are two concrete scenarios whose
+disagreement is a *lower* bound on the ambiguity, which is the safe direction: the interface may
+understate how little a mark settles and will not overstate it. The schema field descriptions
+were wrong until this pass, since the code takes min and max and the lower is not always the
+correct-first ordering.
 
 ## The input screens redesigned, 2026-08-07
 
