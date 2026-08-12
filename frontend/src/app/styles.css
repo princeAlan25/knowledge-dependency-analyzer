@@ -68,8 +68,18 @@
   --radius-sm: 8px;
   --shadow: 0 1px 2px rgba(11, 11, 11, 0.04), 0 1px 1px rgba(11, 11, 11, 0.03);
 
-  --mono: ui-monospace, "SF Mono", "Cascadia Mono", "Roboto Mono", Menlo, monospace;
-  --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  /* Roboto, bundled with the application in `main.tsx` rather than named and hoped for.
+   *
+   * `Roboto Variable` is the family the variable file registers; plain `Roboto` follows it for
+   * anyone with the static face installed, and the rest of the stack catches everyone else.
+   *
+   * One family throughout. Titles separate from body by weight, which is what a variable axis
+   * running 100 to 900 is for: a heading is a genuinely drawn 700, not a browser-synthesised
+   * bold. There is no separate display token because a second family would be a decision with
+   * nothing behind it.
+   */
+  --sans: "Roboto Variable", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --mono: "Roboto Mono", Consolas, "SF Mono", ui-monospace, Menlo, monospace;
 }
 
 /* Dark is selected, not flipped: its own steps from the same ramps, validated against the
@@ -181,7 +191,21 @@ code {
   font-size: 0.92em;
 }
 
-/* Columns of figures align; standalone values keep proportional figures. */
+/* Titles. Title and body share one family, so the separation is weight and tracking rather
+   than a second face. Roboto's variable axis reaches 700 as a drawn weight, not a synthesised
+   one, and its wide apertures take negative tracking at display sizes without closing up.
+   Individual headings that are really small uppercase labels set their own weight and
+   positive tracking; this is only the default. */
+h1,
+h2,
+h3 {
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+}
+
+/* Columns of figures align; standalone values keep proportional figures. Roboto's figures are
+   lining by default, so only the tabular axis needs stating. */
 .tabular {
   font-variant-numeric: tabular-nums;
 }
