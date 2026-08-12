@@ -89,8 +89,16 @@ history as 376 added lines and no deleted ones.
 `ruff` and `mypy --strict` clean over both the package and the runners — the runners are linted
 for the first time here.
 
-Configuration B still needs its clean re-run. It cannot happen until this fix is committed,
-because the fix is itself a source change and would stamp the run dirty.
+**Both configurations now have reproducible twins.** B was re-run at `be2aea7` once the fix was
+committed and reproduced its 2 August artifact exactly as A had: 2, 11, 15 and 16 exact
+localisations of 200 at budgets 20, 80, 160 and 320, with mean probes and mean concepts visited
+identical to three decimals. The fix was also confirmed on the real repository rather than only
+in a fixture — with B's fresh artifact sitting untracked, the old logic stamps the next run
+dirty and the new one does not.
+
+The four artifacts are kept side by side deliberately. Two record runs that genuinely could not
+be reproduced from the SHA they name, and two reproduce them from a SHA that can. Deleting the
+originals would remove the evidence that the reproduction happened.
 
 ## The learner workspace, 2026-08-08
 
@@ -1462,7 +1470,7 @@ section above.
 
 Added 2026-08-06:
 
-- ~~**Both gap-localisation artifacts were produced from a modified working tree.**~~ Half closed on 2026-08-12. Configuration A has a clean re-run at `bdb2942` that reproduced the original to every recorded decimal, so the numbers are now demonstrated rather than believed. Configuration B is still outstanding and waits on the provenance fix being committed. The two original `-dirty` artifacts remain on disk as the record and still show as unreproducible on the evaluation screen, which is correct: they were.
+- ~~**Both gap-localisation artifacts were produced from a modified working tree.**~~ Closed 2026-08-12. Configuration A was re-run at `bdb2942` and B at `be2aea7`; each reproduced its original to every recorded decimal, so study 2's numbers are demonstrated rather than believed. The two original `-dirty` artifacts remain on disk and still show as unreproducible on the evaluation screen, which is correct — they were, and keeping them is what makes the reproduction visible.
 - **Postgres was not reachable during the 2026-08-06 verification run**, so 26 `requires_database` tests skipped rather than ran. Docker Desktop was simply not running on the Windows host; ports 5433 and 20128 were both refused. This does not contradict the standing note below — when Docker Desktop is up, the port is published and the tests run. It does mean the DB-backed tests on `feature/llm-proposer` were last exercised on 2026-08-03, and CI is what covers them now.
 
 Closed on 2026-08-02:
@@ -1488,8 +1496,10 @@ build alone is now built, and both remaining gates need people whose time has le
 2. **Participants for Phase 9, study 3.** System Usability Scale, 5–8 consented people, on the
    practice and review screens. Same lead-time problem; start recruiting now rather than when
    there is a slot for the sessions.
-3. **Re-run study 2's configuration B from a clean tree.** One command once the provenance fix
-   is committed. Configuration A is already done and reproduced exactly.
+3. **Phase 10's thesis artifacts.** With study 2 now reproducible from clean SHAs, the two
+   remaining actions above are both blocked on other people, so this is the next thing the
+   agent can advance alone: architecture and sequence diagrams, results tables and figures, the
+   ADR set, and the Law No. 058/2021 data-protection section.
 
 Then, in order of value: Phase 10's thesis artifacts, and Phase 7's student practice flow. The
 practice flow needs an HTTP endpoint for serving probes interactively, which does not exist —

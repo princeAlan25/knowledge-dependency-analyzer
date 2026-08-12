@@ -1280,11 +1280,12 @@ individual component.
 - One injected gap per learner. Real learners have several.
 - The two artifacts written on 2 August record their commit with a `-dirty` suffix: the study
   script was still untracked when they ran, so the SHA they name does not contain the code that
-  produced them. Configuration A has since been re-run from a clean tree at `bdb2942` and
-  reproduced every recorded value exactly — the same hits, mean probes and mean concepts
-  visited at all thirty threshold-and-budget points, despite eleven commits in between.
-  Configuration B's clean re-run is still outstanding. The original artifacts are kept rather
-  than deleted, and still show as unreproducible on screen, because they were.
+  produced them. Both configurations have since been re-run from a clean tree — A at `bdb2942`,
+  B at `be2aea7` — and each reproduced every recorded value exactly, the same hits, mean probes
+  and mean concepts visited at every threshold and budget point, across the commits in between.
+  The original artifacts are kept rather than deleted and still show as unreproducible on
+  screen, because they were; keeping them beside the re-runs is what makes the reproduction
+  something a reader can check rather than a claim they have to accept.
 
 ### Study 3 — not yet measured
 
