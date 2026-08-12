@@ -51,12 +51,35 @@
   --accent: #2a78d6;
   --accent-soft: #eaf2fd;
 
+  /* The navigation rail carries its own palette rather than the page's.
+     It is a dark surface in both themes, so page ink on it would be unreadable and every
+     token below has to be resolved against the rail rather than against `--surface`. The
+     accent is a lighter step than `--accent` for the same reason: #2a78d6 on near-black
+     reaches about 4.2:1, which is thin for a small nav label, and this clears 7:1. */
+  --rail: #0b0b0b;
+  --rail-ink: #f7f7f5;
+  --rail-ink-muted: #8f8d87;
+  --rail-line: rgb(255 255 255 / 9%);
+  --rail-hover: rgb(255 255 255 / 6%);
+  --rail-current: rgb(255 255 255 / 10%);
+  --rail-accent: #6ea8f0;
+
   --radius: 12px;
   --radius-sm: 8px;
   --shadow: 0 1px 2px rgba(11, 11, 11, 0.04), 0 1px 1px rgba(11, 11, 11, 0.03);
 
-  --mono: ui-monospace, "SF Mono", "Cascadia Mono", "Roboto Mono", Menlo, monospace;
-  --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  /* Roboto, bundled with the application in `main.tsx` rather than named and hoped for.
+   *
+   * `Roboto Variable` is the family the variable file registers; plain `Roboto` follows it for
+   * anyone with the static face installed, and the rest of the stack catches everyone else.
+   *
+   * One family throughout. Titles separate from body by weight, which is what a variable axis
+   * running 100 to 900 is for: a heading is a genuinely drawn 700, not a browser-synthesised
+   * bold. There is no separate display token because a second family would be a decision with
+   * nothing behind it.
+   */
+  --sans: "Roboto Variable", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --mono: "Roboto Mono", Consolas, "SF Mono", ui-monospace, Menlo, monospace;
 }
 
 /* Dark is selected, not flipped: its own steps from the same ramps, validated against the
@@ -94,6 +117,16 @@
     --accent: #3987e5;
     --accent-soft: #14263c;
 
+    /* True black against the #0d0d0d page, so the rail still reads as a separate surface in
+       dark mode rather than merging into it. The border does the rest of the work. */
+    --rail: #000000;
+    --rail-ink: #f7f7f5;
+    --rail-ink-muted: #898781;
+    --rail-line: #2c2c2a;
+    --rail-hover: rgb(255 255 255 / 6%);
+    --rail-current: rgb(255 255 255 / 10%);
+    --rail-accent: #6ea8f0;
+
     --shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
   }
 }
@@ -123,6 +156,13 @@
   --neutral-soft: #26261f;
   --accent: #3987e5;
   --accent-soft: #14263c;
+  --rail: #000000;
+  --rail-ink: #f7f7f5;
+  --rail-ink-muted: #898781;
+  --rail-line: #2c2c2a;
+  --rail-hover: rgb(255 255 255 / 6%);
+  --rail-current: rgb(255 255 255 / 10%);
+  --rail-accent: #6ea8f0;
   --shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
 }
 
@@ -151,7 +191,21 @@ code {
   font-size: 0.92em;
 }
 
-/* Columns of figures align; standalone values keep proportional figures. */
+/* Titles. Title and body share one family, so the separation is weight and tracking rather
+   than a second face. Roboto's variable axis reaches 700 as a drawn weight, not a synthesised
+   one, and its wide apertures take negative tracking at display sizes without closing up.
+   Individual headings that are really small uppercase labels set their own weight and
+   positive tracking; this is only the default. */
+h1,
+h2,
+h3 {
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+}
+
+/* Columns of figures align; standalone values keep proportional figures. Roboto's figures are
+   lining by default, so only the tabular axis needs stating. */
 .tabular {
   font-variant-numeric: tabular-nums;
 }

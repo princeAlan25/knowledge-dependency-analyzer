@@ -30,8 +30,8 @@ describe("MarkRangeGauge", () => {
      */
     render(<MarkRangeGauge lowest={0.116} highest={0.938} assumed={0.472} threshold={0.95} />);
 
-    expect(screen.getByText(/says little about how close they are/i)).toBeInTheDocument();
-    expect(screen.queryByText(/enough to place/i)).not.toBeInTheDocument();
+    expect(screen.getByText(/too wide to say how close they are/i)).toBeInTheDocument();
+    expect(screen.queryByText(/they have not learned it yet/i)).not.toBeInTheDocument();
   });
 
   it("is confident when the range is narrow and above the line", () => {

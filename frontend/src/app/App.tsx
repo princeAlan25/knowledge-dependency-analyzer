@@ -29,17 +29,17 @@ const ROUTES = {
   },
   "#/learner": {
     title: "Learners",
-    subtitle: "Open as many as you are working with; everything recorded about each, in one place",
+    subtitle: "Everything recorded about each, in one place",
     element: <LearnerWorkspacePage />,
   },
   "#/enrol": {
     title: "Add a learner",
-    subtitle: "A code you choose and the class they are in — nothing that identifies them",
+    subtitle: "A code and a class — nothing that identifies them",
     element: <EnrolPage />,
   },
   "#/record": {
     title: "Record answers",
-    subtitle: "The evidence every estimate in this system is computed from",
+    subtitle: "What every estimate is computed from",
     element: <RecordPage />,
   },
   "#/curriculum": {

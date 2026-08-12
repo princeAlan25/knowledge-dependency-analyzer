@@ -205,8 +205,8 @@ export function LearnerWorkspacePage() {
         <Card>
           <p className={styles.blank}>
             {learners.length === 0
-              ? "No learner is registered yet. Add one on the Add a learner screen, then open them here."
-              : "Open a learner above to see everything recorded about them."}
+              ? "No learner is registered yet. Add one first."
+              : "Open a learner above."}
           </p>
         </Card>
       ) : (
@@ -342,16 +342,14 @@ function Spotlight({ data }: { readonly data: LearnerData }) {
 
           <Card title="What needs attention">
             {needsEvidence.length === 0 && journey.componentsAssessed > 0 ? (
-              <p className={styles.blank}>
-                Every concept on file still has answers a diagnosis could use.
-              </p>
+              <p className={styles.blank}>Every concept still has answers left to use.</p>
             ) : needsEvidence.length === 0 ? (
               <p className={styles.blank}>Nothing recorded yet.</p>
             ) : (
               <>
                 <p className={styles.attentionLead}>
-                  A diagnosis has used every answer on file at these. Record more before running
-                  another, or it will fall back to population priors here.
+                  Every answer on file at these has been used. Record more before the next
+                  diagnosis.
                 </p>
                 <ul className={styles.attentionList}>
                   {needsEvidence.map((entry) => (
@@ -529,8 +527,7 @@ function MarksSection({ marks }: { readonly marks: readonly RecordedMark[] }) {
     return (
       <Card>
         <p className={styles.blank}>
-          No marks recorded. Marks are entered on the Record answers screen; answers entered one
-          at a time appear under Evidence instead.
+          No marks recorded. Answers entered one at a time appear under Evidence.
         </p>
       </Card>
     );

@@ -147,7 +147,7 @@ export function RecordPage() {
         </div>
       ) : null}
 
-      <Step number={1} title="Whose answers are these?" hint="Only registered learners appear here">
+      <Step number={1} title="Whose answers are these?" hint="Registered learners only">
         {learners.length === 0 ? (
           <p className={styles.empty}>
             No learner is registered yet. Add one on the <strong>Add a learner</strong> screen
@@ -172,7 +172,7 @@ export function RecordPage() {
       <Step
         number={2}
         title="What did they do?"
-        hint="Answer by answer is more accurate. A mark is quicker."
+        hint="Answer by answer is more accurate; a mark is quicker"
         muted={code === null}
       >
         {code === null ? (
@@ -224,7 +224,7 @@ export function RecordPage() {
       <Step
         number={3}
         title="What should they be taught?"
-        hint="Walks back from what they failed, using the answers above"
+        hint="Walks back from what they failed"
         muted={code === null}
       >
         {code === null ? (
@@ -320,8 +320,7 @@ function AnswerEntry({
   return (
     <div className={styles.entry}>
       <p className={styles.entryNote}>
-        Order matters — the estimate updates one answer at a time, and later answers weigh more.
-        Enter them in the order they were given.
+        Enter them in order. Later answers weigh more than earlier ones.
       </p>
 
       {picking ? (
@@ -468,8 +467,7 @@ function AnswerEntry({
             {busy ? "Saving…" : `Save ${total.toString()} answer${total === 1 ? "" : "s"}`}
           </button>
           <span className={styles.saveNote}>
-            Saved answers cannot be edited. A correction is another answer, so the history always
-            explains the numbers beside it.
+            Saved answers cannot be edited. A correction is another answer.
           </span>
         </div>
       ) : null}
@@ -636,16 +634,13 @@ function MarksEntry({
           <p className={styles.readingBody}>
             {checked.tooAmbiguous ? (
               <>
-                A mark records how many answers were right, never the order — and later answers
-                weigh more than earlier ones. Saving this will use{" "}
-                <strong>{(checked.assumed * 100).toFixed(0)}%</strong>, from spreading the right
-                answers evenly. <strong>If you know the order, entering the answers one by one
-                gives a far firmer result.</strong>
+                A mark does not record the order, and later answers weigh more. Saving uses{" "}
+                <strong>{(checked.assumed * 100).toFixed(0)}%</strong>.{" "}
+                <strong>If you know the order, enter the answers one by one instead.</strong>
               </>
             ) : (
               <>
-                The order the answers came in barely changes the estimate here, so the mark is
-                enough on its own. Saving will use{" "}
+                Order barely matters here. Saving uses{" "}
                 <strong>{(checked.assumed * 100).toFixed(0)}%</strong>.
               </>
             )}
@@ -794,9 +789,8 @@ function DiagnosisResult({ diagnosis }: { readonly diagnosis: Diagnosis }) {
             <span aria-hidden="true">▲</span> Nothing has been recorded at that concept
           </p>
           <p>
-            The number behind it is what an average learner scores, not a measurement of this
-            one. The walk is not wrong to stop there — it had nothing better to go on — but
-            record some answers at it and run this again before acting.
+            Its number is what an average learner scores, not a measurement of this one. Record
+            some answers there and run this again before acting.
           </p>
         </div>
       ) : null}
@@ -820,12 +814,13 @@ function DiagnosisResult({ diagnosis }: { readonly diagnosis: Diagnosis }) {
           value={diagnosis.weakVerdicts.toString()}
           note="questions that barely separate knowing from guessing"
           tone={diagnosis.weakVerdicts > 0 ? "warning" : "good"}
+          title="The gap between how often a knower answers correctly and how often a non-knower does. Where it is small, no number of questions settles the verdict."
         />
       </div>
 
       {unevidenced > 0 ? (
         <div className={styles.todo}>
-          <h3 className={styles.todoHead}>Record answers at these for a firmer result</h3>
+          <h3 className={styles.todoHead}>Record answers at these</h3>
           <ul className={styles.todoList}>
             {diagnosis.unevidenced.map((componentId) => (
               <li key={componentId}>{readable(componentId)}</li>
@@ -859,8 +854,8 @@ function DiagnosisResult({ diagnosis }: { readonly diagnosis: Diagnosis }) {
 
       <p className={styles.footnote}>
         {diagnosis.banked
-          ? "Saved to the learner's record; it will seed their next session."
-          : "This was a dry run and changed nothing."}
+          ? "Saved. It will seed their next session."
+          : "Dry run. Nothing was saved."}
       </p>
     </Card>
   );
