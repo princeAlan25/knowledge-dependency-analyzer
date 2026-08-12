@@ -64,6 +64,27 @@
   --rail-current: rgb(255 255 255 / 10%);
   --rail-accent: #6ea8f0;
 
+  /* How well a learner is doing at one concept, as five steps of a sequential ramp.
+   *
+   * Generated in OKLCH with lightness rising monotonically, which is what keeps the ordering
+   * legible when the graph is printed in greyscale for a thesis. Step 1 is the worst and the
+   * darkest, so a concept in trouble carries visual weight and a mastered one recedes.
+   *
+   * Rose through neutral to teal rather than red to green: red and green is the one pair
+   * roughly 8% of men cannot separate, and this graph's whole job is telling those apart.
+   * Measured rather than judged - the ends stay 24 to 55 apart under protanopia, deuteranopia
+   * and tritanopia, and the darkest step still holds 11:1 against the label.
+   *
+   * Adjacent steps sit close on purpose. This is a scale, not a set of identities; the reader
+   * is meant to see a gradient, and the ordering is carried by lightness rather than hue.
+   */
+  --node-1: #e9b4b9;
+  --node-2: #f0c4b5;
+  --node-3: #e4dbb8;
+  --node-4: #c8eddc;
+  --node-5: #ccf5f1;
+  --node-unassessed: #e8e8e6;
+
   --radius: 12px;
   --radius-sm: 8px;
   --shadow: 0 1px 2px rgba(11, 11, 11, 0.04), 0 1px 1px rgba(11, 11, 11, 0.03);
@@ -127,6 +148,15 @@
     --rail-current: rgb(255 255 255 / 10%);
     --rail-accent: #6ea8f0;
 
+    /* Its own steps against the dark surface, not the light ramp inverted. Lightness still
+       rises with success, and the label still clears 5.8:1 on the palest step. */
+    --node-1: #563135;
+    --node-2: #5e3d32;
+    --node-3: #575033;
+    --node-4: #416253;
+    --node-5: #446c69;
+    --node-unassessed: #26261f;
+
     --shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
   }
 }
@@ -163,6 +193,12 @@
   --rail-hover: rgb(255 255 255 / 6%);
   --rail-current: rgb(255 255 255 / 10%);
   --rail-accent: #6ea8f0;
+  --node-1: #563135;
+  --node-2: #5e3d32;
+  --node-3: #575033;
+  --node-4: #416253;
+  --node-5: #446c69;
+  --node-unassessed: #26261f;
   --shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
 }
 

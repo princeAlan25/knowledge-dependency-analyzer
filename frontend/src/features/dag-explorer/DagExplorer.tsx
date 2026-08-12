@@ -6,7 +6,7 @@
  * reached. On this dataset that is tens of nodes rather than the full 835.
  */
 
-import { useMemo } from "react";
+import { useId, useMemo } from "react";
 
 import { stateOf, type ComponentState } from "@entities/mastery-state/model";
 import type { PrerequisiteEdge } from "@shared/api/contracts";
@@ -15,6 +15,7 @@ import { ancestorClosure, layoutDag } from "@shared/lib/dagLayout";
 
 import styles from "./DagExplorer.module.css";
 import { edgePath } from "./edgePath";
+import { paint, toneOf } from "./tone";
 
 const NODE_WIDTH = 168;
 const NODE_HEIGHT = 40;
@@ -25,16 +26,6 @@ export interface DagExplorerProps {
   readonly states: ReadonlyMap<string, ComponentState>;
   readonly onPath: ReadonlySet<string>;
   readonly gapComponentId: string | null;
-}
-
-function classFor(state: ComponentState, isGap: boolean, isOnPath: boolean): string {
-  const verdict =
-    state.kind === "unassessed"
-      ? styles.unassessed
-      : state.mastered
-        ? styles.mastered
-        : styles.notMastered;
-  return cx(styles.node, verdict, isOnPath && styles.onPath, isGap && styles.gap);
 }
 
 function describe(componentId: string, state: ComponentState, isGap: boolean): string {
@@ -52,6 +43,8 @@ export function DagExplorer({
   onPath,
   gapComponentId,
 }: DagExplorerProps) {
+  const hatchId = useId();
+
   const layout = useMemo(() => {
     const closure = ancestorClosure(failedComponentId, edges);
     return layoutDag(closure.nodes, closure.edges);
@@ -81,6 +74,22 @@ export function DagExplorer({
         role="img"
         aria-label={`Prerequisite graph behind ${failedComponentId}, ${String(layout.nodes.length)} components`}
       >
+        <defs>
+          {/* What "never asked" looks like. A hatch rather than a colour, so the one
+              distinction that must never blur - no evidence versus a poor result - survives
+              greyscale and colour-vision deficiency now that the dashed border is gone. */}
+          <pattern
+            id={hatchId}
+            width={6}
+            height={6}
+            patternTransform="rotate(45)"
+            patternUnits="userSpaceOnUse"
+          >
+            <rect width={6} height={6} className={styles.hatchGround} />
+            <line x1={0} y1={0} x2={0} y2={6} className={styles.hatchLine} />
+          </pattern>
+        </defs>
+
         {/* Traced edges are drawn after the rest, so the walked path lies over the others
             instead of disappearing under whichever edge happened to come later in the list. */}
         <g>
@@ -95,6 +104,9 @@ export function DagExplorer({
                   x2: edge.x2 - NODE_WIDTH / 2,
                   y2: edge.y2,
                 })}
+                /* The colour of the concept it leads to. A connection then reads as belonging
+                   to its destination, which is the thing the reader is travelling towards. */
+                stroke={paint(toneOf(stateOf(states, edge.dependentId)), hatchId)}
                 className={isTraced(edge) ? styles.edgeTraced : styles.edge}
               />
             ))}
@@ -111,10 +123,26 @@ export function DagExplorer({
                   y={-NODE_HEIGHT / 2}
                   width={NODE_WIDTH}
                   height={NODE_HEIGHT}
-                  rx={4}
-                  className={classFor(state, isGap, onPath.has(node.id))}
+                  rx={6}
+                  fill={paint(toneOf(state), hatchId)}
+                  className={cx(styles.node, isGap && styles.gap)}
                 />
-                <text className={styles.label} textAnchor="middle" dy="0.32em">
+                {/* The gap is the answer, and with borders gone it needs something other than
+                    hue to find it by. A solid bar on the leading edge, inside the box. */}
+                {isGap ? (
+                  <rect
+                    x={-NODE_WIDTH / 2}
+                    y={-NODE_HEIGHT / 2}
+                    width={4}
+                    height={NODE_HEIGHT}
+                    className={styles.gapMark}
+                  />
+                ) : null}
+                <text
+                  className={cx(styles.label, isGap && styles.labelGap)}
+                  textAnchor="middle"
+                  dy="0.32em"
+                >
                   {node.id.length > 22 ? `${node.id.slice(0, 21)}…` : node.id}
                 </text>
                 {state.kind === "assessed" && state.weak ? (

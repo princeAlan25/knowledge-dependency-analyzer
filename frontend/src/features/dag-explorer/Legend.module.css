@@ -1,15 +1,69 @@
 .legend {
   display: flex;
-  flex-wrap: wrap;
-  gap: 0.4rem 1.5rem;
-  list-style: none;
-  padding: 0;
+  flex-direction: column;
+  gap: 0.6rem;
   margin: 0.85rem 0 0;
   font-size: 0.78rem;
   color: var(--ink-secondary);
 }
 
-.legend li {
+/* The ramp shown as one strip, because it is one continuous reading rather than five
+   categories. Labelled at both ends, so no step needs a number of its own. */
+.scale {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.scaleEnd {
+  font-size: 0.75rem;
+  color: var(--ink-muted);
+  white-space: nowrap;
+}
+
+.strip {
+  display: inline-flex;
+  border-radius: 3px;
+  overflow: hidden;
+  flex: none;
+}
+
+.stripStep {
+  width: 26px;
+  height: 12px;
+}
+
+.step1 {
+  background: var(--node-1);
+}
+
+.step2 {
+  background: var(--node-2);
+}
+
+.step3 {
+  background: var(--node-3);
+}
+
+.step4 {
+  background: var(--node-4);
+}
+
+.step5 {
+  background: var(--node-5);
+}
+
+.entries {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 1.5rem;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.entries li {
   display: flex;
   align-items: center;
   gap: 0.45rem;
@@ -19,31 +73,27 @@
   width: 18px;
   height: 12px;
   border-radius: 3px;
-  border: 1.5px solid;
   display: inline-block;
   flex: none;
 }
 
-.mastered {
-  background: var(--good-soft);
-  border-color: var(--good);
-}
-
-.notMastered {
-  background: var(--critical-soft);
-  border-color: var(--critical);
-}
-
+/* The same hatch the graph draws, so the legend matches what is on the canvas rather than
+   describing it. */
 .unassessed {
-  background: var(--surface);
-  border-color: var(--line-strong);
-  border-style: dashed;
+  background: repeating-linear-gradient(
+    45deg,
+    var(--node-unassessed),
+    var(--node-unassessed) 2px,
+    var(--line-strong) 2px,
+    var(--line-strong) 3.5px
+  );
 }
 
+/* The gap's mark is a solid bar on the leading edge, not a border. */
 .gap {
-  background: transparent;
-  border-color: var(--ink);
-  border-width: 3px;
+  background: var(--node-3);
+  border-left: 4px solid var(--ink);
+  border-radius: 0 3px 3px 0;
 }
 
 .weak {
