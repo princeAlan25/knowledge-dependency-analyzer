@@ -39,6 +39,7 @@ from kda.features.curriculum_authoring.proposals import (
     ProposalProvenance,
     Relation,
 )
+from kda.platform.llm import build_client
 
 logger = structlog.get_logger(__name__)
 
@@ -308,30 +309,6 @@ def _json_object_in(text: str) -> str | None:
     return text[start : end + 1]
 
 
-def build_client(
-    base_url: str,
-    api_key: str,
-    timeout_seconds: float,
-    transport: httpx.BaseTransport | None = None,
-) -> httpx.Client:
-    """The gateway client. A key, if there is one, goes in a header and nowhere else.
-
-    An empty key is allowed rather than refused. OmniRoute runs locally and needs no
-    credentials by default, so demanding one would block the configuration this project
-    actually uses. The header is simply omitted when there is nothing to send, which is also
-    what a hosted gateway will reject clearly if a key was needed after all.
-
-    `transport` exists so a test can exercise this function itself - the base URL handling
-    especially, since a gateway whose endpoint carries a path prefix would 404 every call if
-    that prefix were dropped. It is None in every other caller.
-    """
-    headers = {"Content-Type": "application/json"}
-    if api_key:
-        headers["Authorization"] = f"Bearer {api_key}"
-
-    return httpx.Client(
-        base_url=base_url.rstrip("/"),
-        timeout=timeout_seconds,
-        transport=transport,
-        headers=headers,
-    )
+# Re-exported so the CLIs and tests that already import it from here keep working. The
+# function itself lives in `platform` now that a second slice needs a gateway client.
+__all__ = ["LanguageModelProposer", "ModelAnswer", "build_client", "parse_answer"]

@@ -1,0 +1,68 @@
+.ask {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  margin-top: 0.85rem;
+}
+
+.button {
+  font: inherit;
+  font-size: 0.79rem;
+  padding: 0.35rem 0.8rem;
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--ink-secondary);
+  cursor: pointer;
+  align-self: flex-start;
+}
+
+.button:hover:not(:disabled) {
+  border-color: var(--series-1);
+  color: var(--ink);
+}
+
+.button:disabled {
+  opacity: 0.5;
+  cursor: progress;
+}
+
+.button:focus-visible {
+  outline: 2px solid var(--series-1);
+  outline-offset: 2px;
+}
+
+/* Visibly a quotation rather than part of the report. The rule down the side and the muted
+   ground say "someone else wrote this" before the attribution underneath is read. */
+.answer {
+  margin: 0;
+  padding: 0.7rem 0.9rem;
+  border-left: 3px solid var(--line-strong);
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  background: var(--surface-sunken);
+}
+
+.text {
+  margin: 0;
+  font-size: 0.85rem;
+  line-height: 1.65;
+  color: var(--ink-secondary);
+  max-width: 52rem;
+}
+
+.attribution {
+  margin-top: 0.5rem;
+  font-size: 0.72rem;
+  line-height: 1.5;
+  color: var(--ink-muted);
+}
+
+/* Not an error state. Nobody having started the gateway is ordinary, and the wording says the
+   screen is still correct without it. */
+.unavailable {
+  margin: 0;
+  font-size: 0.76rem;
+  line-height: 1.5;
+  color: var(--ink-muted);
+  max-width: 44rem;
+}

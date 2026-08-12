@@ -13,6 +13,7 @@
  */
 
 import type { Trace } from "@shared/api/contracts";
+import { AskModel } from "@shared/ui/AskModel";
 import { Explain } from "@shared/ui/Explain";
 import { cx } from "@shared/lib/cx";
 
@@ -39,6 +40,12 @@ function weaknessOf(discriminability: number): string {
     return "Someone who has not learned this answers correctly almost as often as someone who has, so this verdict is barely better than a guess.";
   }
   return "The questions here only partly separate having learned it from guessing, so treat this as a suggestion rather than a finding.";
+}
+
+/** The estimate at the named gap, so the model is given it rather than left to infer one. */
+function gapPosterior(trace: Trace): string {
+  const step = trace.steps.find((candidate) => candidate.componentId === trace.gapComponentId);
+  return step === undefined ? "not recorded" : `${(step.posterior * 100).toFixed(0)}%`;
 }
 
 function separationTitle(discriminability: number): string {
@@ -88,6 +95,26 @@ export function GapReport({ trace }: GapReportProps) {
           one of them.
         </p>
       ) : null}
+
+      {gap === null ? null : (
+        <AskModel
+          topic="gap"
+          label="What does this mean for teaching?"
+          /* Labels are spelled out rather than abbreviated. "counts as learned above: 95%"
+             was read by a model as "95% of the concepts are learned", which is a different
+             claim entirely and one it then stated as fact. A label that can be misread beside
+             a measured figure is a label that will be. */
+          facts={{
+            "concept to teach": gap,
+            "concept the learner failed": trace.failedComponentId,
+            "number of concepts checked during the walk": String(trace.visited),
+            "mastery threshold, meaning an estimate at or above this counts as learned": `${(trace.threshold * 100).toFixed(0)}%`,
+            "estimate at the concept to teach": gapPosterior(trace),
+            "verdicts resting on weak evidence": String(trace.weakVerdicts),
+            "is the answer itself weakly evidenced": trace.gapIsWeak ? "yes" : "no",
+          }}
+        />
+      )}
 
       <h4 className={styles.stepsHeading}>
         The walk, in order · {trace.visited} concept{trace.visited === 1 ? "" : "s"} · counts as

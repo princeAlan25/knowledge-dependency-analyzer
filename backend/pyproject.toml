@@ -234,6 +234,27 @@ forbidden_modules = [
 ]
 
 [[tool.importlinter.contracts]]
+name = "explanations reaches no other slice at all"
+type = "forbidden"
+# The strictest contract here, and the one with the most riding on it. This slice asks a
+# language model to describe figures the rest of the system computed. If it could reach a
+# slice, it could compute one instead - and the difference between what this project measured
+# and what a model said about it is the difference the thesis turns on. Everything it needs
+# arrives as text in the request.
+allow_indirect_imports = true
+source_modules = ["kda.features.explanations"]
+forbidden_modules = [
+    "kda.features.backward_tracing",
+    "kda.features.concept_bank",
+    "kda.features.curriculum_authoring",
+    "kda.features.diagnostics",
+    "kda.features.evaluation_results",
+    "kda.features.knowledge_graph",
+    "kda.features.learners",
+    "kda.features.mastery",
+]
+
+[[tool.importlinter.contracts]]
 name = "learners reaches no other slice at all"
 type = "forbidden"
 # As strict as evaluation_results, and for a related reason. This slice holds what a human

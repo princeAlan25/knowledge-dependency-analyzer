@@ -33,6 +33,7 @@ import type {
   RegisteredLearner,
 } from "@shared/api/contracts";
 import { cx } from "@shared/lib/cx";
+import { AskModel } from "@shared/ui/AskModel";
 import { Card } from "@shared/ui/Card";
 import { SearchList } from "@shared/ui/SearchList";
 import { StatTile } from "@shared/ui/StatTile";
@@ -61,6 +62,33 @@ interface LearnerData {
 
 function readable(componentId: string): string {
   return componentId.replace(/_/g, " ");
+}
+
+/**
+ * The mean estimate per session, as a short string.
+ *
+ * Computed here and handed over, rather than leaving the model to work it out from a list of
+ * assessments. It explains figures; it does not produce them.
+ */
+function sessionMeans(journey: LearnerJourney): string {
+  const assessments = journey.areas
+    .flatMap((area) => area.topics)
+    .flatMap((topic) => topic.components)
+    .flatMap((component) => component.assessments);
+
+  return (
+    journey.sessions
+      .map((session, index) => {
+        const values = assessments
+          .filter((assessment) => assessment.sessionId === session.sessionId)
+          .map((assessment) => assessment.posterior);
+        if (values.length === 0) return null;
+        const mean = values.reduce((sum, value) => sum + value, 0) / values.length;
+        return `session ${String(index + 1)} ${(mean * 100).toFixed(0)}%`;
+      })
+      .filter((entry): entry is string => entry !== null)
+      .join(", ") || "none recorded"
+  );
 }
 
 function when(iso: string | null): string {
@@ -328,6 +356,19 @@ function Spotlight({ data }: { readonly data: LearnerData }) {
         <div className={styles.splitMain}>
           <Card title="How their mastery has moved" subtitle="Each session, against the 95% line">
             <MasteryTrend journey={journey} threshold={THRESHOLD} />
+            <AskModel
+              topic="learner_trend"
+              label="What does this movement show?"
+              facts={{
+                sessions: String(journey.sessions.length),
+                "concepts assessed": String(journey.componentsAssessed),
+                "concepts reaching 95%": String(journey.componentsMastered),
+                "answers used in total": String(journey.totalProbes),
+                "first session": when(journey.firstSeen),
+                "most recent session": when(journey.lastSeen),
+                "estimate per session": sessionMeans(journey),
+              }}
+            />
           </Card>
         </div>
 
