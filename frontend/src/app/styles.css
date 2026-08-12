@@ -51,6 +51,19 @@
   --accent: #2a78d6;
   --accent-soft: #eaf2fd;
 
+  /* The navigation rail carries its own palette rather than the page's.
+     It is a dark surface in both themes, so page ink on it would be unreadable and every
+     token below has to be resolved against the rail rather than against `--surface`. The
+     accent is a lighter step than `--accent` for the same reason: #2a78d6 on near-black
+     reaches about 4.2:1, which is thin for a small nav label, and this clears 7:1. */
+  --rail: #0b0b0b;
+  --rail-ink: #f7f7f5;
+  --rail-ink-muted: #8f8d87;
+  --rail-line: rgb(255 255 255 / 9%);
+  --rail-hover: rgb(255 255 255 / 6%);
+  --rail-current: rgb(255 255 255 / 10%);
+  --rail-accent: #6ea8f0;
+
   --radius: 12px;
   --radius-sm: 8px;
   --shadow: 0 1px 2px rgba(11, 11, 11, 0.04), 0 1px 1px rgba(11, 11, 11, 0.03);
@@ -94,6 +107,16 @@
     --accent: #3987e5;
     --accent-soft: #14263c;
 
+    /* True black against the #0d0d0d page, so the rail still reads as a separate surface in
+       dark mode rather than merging into it. The border does the rest of the work. */
+    --rail: #000000;
+    --rail-ink: #f7f7f5;
+    --rail-ink-muted: #898781;
+    --rail-line: #2c2c2a;
+    --rail-hover: rgb(255 255 255 / 6%);
+    --rail-current: rgb(255 255 255 / 10%);
+    --rail-accent: #6ea8f0;
+
     --shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
   }
 }
@@ -123,6 +146,13 @@
   --neutral-soft: #26261f;
   --accent: #3987e5;
   --accent-soft: #14263c;
+  --rail: #000000;
+  --rail-ink: #f7f7f5;
+  --rail-ink-muted: #898781;
+  --rail-line: #2c2c2a;
+  --rail-hover: rgb(255 255 255 / 6%);
+  --rail-current: rgb(255 255 255 / 10%);
+  --rail-accent: #6ea8f0;
   --shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
 }
 

@@ -4,9 +4,11 @@
   min-height: 100vh;
 }
 
+/* A dark rail in both themes, so every colour on it resolves against `--rail` rather than
+   against the page surface. Page ink here would be black on black. */
 .sidebar {
-  background: var(--surface);
-  border-right: 1px solid var(--line);
+  background: var(--rail);
+  border-right: 1px solid var(--rail-line);
   padding: 1.1rem 0.85rem 1rem;
   display: flex;
   flex-direction: column;
@@ -15,6 +17,7 @@
   top: 0;
   height: 100vh;
   overflow-y: auto;
+  color: var(--rail-ink);
 }
 
 .brand {
@@ -24,12 +27,13 @@
   padding: 0 0.4rem;
 }
 
+/* Inverted against the rail: a near-black tile on near-black would vanish. */
 .mark {
   width: 28px;
   height: 28px;
   border-radius: 7px;
-  background: var(--ink);
-  color: var(--surface);
+  background: var(--rail-ink);
+  color: var(--rail);
   display: grid;
   place-items: center;
   font-size: 0.72rem;
@@ -43,6 +47,7 @@
   font-weight: 600;
   letter-spacing: -0.01em;
   line-height: 1.2;
+  color: var(--rail-ink);
 }
 
 .nav {
@@ -64,7 +69,7 @@
   font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: var(--ink-muted);
+  color: var(--rail-ink-muted);
 }
 
 .navLink {
@@ -74,20 +79,36 @@
   padding: 0.44rem 0.55rem;
   border-radius: var(--radius-sm);
   font-size: 0.84rem;
-  color: var(--ink-secondary);
+  color: var(--rail-ink);
+  opacity: 0.72;
   text-decoration: none;
-  transition: background 120ms ease;
+  transition: background 120ms ease, opacity 120ms ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .navLink {
+    transition: none;
+  }
 }
 
 .navLink:hover {
-  background: var(--surface-sunken);
-  color: var(--ink);
+  background: var(--rail-hover);
+  opacity: 1;
 }
 
+/* The current page is marked three ways: a lighter ground, full-strength ink, and a rule down
+   the leading edge. On a dark rail a change of background alone is easy to miss. */
 .navLinkCurrent {
-  background: var(--accent-soft);
-  color: var(--accent);
+  background: var(--rail-current);
+  color: var(--rail-accent);
+  opacity: 1;
   font-weight: 600;
+  box-shadow: inset 2px 0 0 var(--rail-accent);
+}
+
+.navLink:focus-visible {
+  outline: 2px solid var(--rail-accent);
+  outline-offset: -2px;
 }
 
 .navGlyph {
@@ -99,9 +120,10 @@
 
 .footnote {
   margin: 0;
-  padding: 0 0.55rem;
+  padding: 0.7rem 0.55rem 0;
+  border-top: 1px solid var(--rail-line);
   font-size: 0.68rem;
-  color: var(--ink-muted);
+  color: var(--rail-ink-muted);
   line-height: 1.4;
 }
 
@@ -162,7 +184,7 @@
     position: static;
     height: auto;
     border-right: none;
-    border-bottom: 1px solid var(--line);
+    border-bottom: 1px solid var(--rail-line);
   }
 
   .nav {
