@@ -1,12 +1,16 @@
 /*
- * Three node states have to be distinguishable, and the difference that matters most -
- * assessed versus never assessed - must survive being printed in greyscale in a thesis and
- * being seen by someone with colour vision deficiency. So the states differ in fill, in
- * border, and in stroke pattern, not in hue alone.
+ * A concept's fill says how well the learner is doing at it, across five steps of a sequential
+ * ramp. The ramp is generated with lightness rising monotonically, so a greyscale print of the
+ * thesis still reads the ordering, and it runs rose to teal rather than red to green because
+ * red and green is the pair colour-vision deficiency most often collapses.
  *
- * Fills are the status palette's soft steps; strokes are its full steps. Status colour never
- * carries the meaning alone here either: the legend names each state, and every node has a
- * title element spelling out its verdict.
+ * Borders are gone, so two things that colour alone cannot carry are carried another way.
+ * Never-assessed wears a hatch, because it is the absence of a result rather than a poor one
+ * and must never be mistaken for the low end of the ramp. The gap wears a solid bar on its
+ * leading edge, because it is the answer and has to be findable at a glance.
+ *
+ * The legend names every state in words, and each node carries a title spelling out its
+ * verdict, so nothing here depends on seeing colour at all.
  */
 
 .canvas {
@@ -17,35 +21,29 @@
   max-height: 70vh;
 }
 
+/* No stroke. The fill is set per node from the ramp, since it varies continuously with the
+   posterior and a class per step would be twelve rules saying one thing. */
 .node {
-  stroke-width: 1.5;
-}
-
-.mastered {
-  fill: var(--good-soft);
-  stroke: var(--good);
-}
-
-.notMastered {
-  fill: var(--critical-soft);
-  stroke: var(--critical);
-}
-
-/* Deliberately pale and dashed: nothing is known about this component for this learner, and
-   it must not read as a result. */
-.unassessed {
-  fill: var(--surface);
-  stroke: var(--line-strong);
-  stroke-dasharray: 3 3;
-}
-
-.onPath {
-  stroke-width: 2.5;
+  stroke: none;
 }
 
 .gap {
-  stroke: var(--ink);
-  stroke-width: 3;
+  filter: drop-shadow(0 1px 3px rgb(11 11 11 / 22%));
+}
+
+/* The one mark that says "this is the answer". Ink rather than a ramp step, so it cannot be
+   confused with a score, and solid so it survives greyscale. */
+.gapMark {
+  fill: var(--ink);
+}
+
+.hatchGround {
+  fill: var(--node-unassessed);
+}
+
+.hatchLine {
+  stroke: var(--line-strong);
+  stroke-width: 1.5;
 }
 
 .label {
@@ -55,6 +53,10 @@
   font-family: var(--mono);
 }
 
+.labelGap {
+  font-weight: 700;
+}
+
 .weakMark {
   font-size: 13px;
   font-weight: 600;
@@ -62,14 +64,31 @@
   pointer-events: none;
 }
 
+/* Curves, not lines: `fill: none` is load-bearing, since a bezier path without it fills the
+   area under itself and the graph becomes a set of solid blades.
+ *
+ * The stroke colour is set per edge, from the concept the edge leads to. Width alone separates
+ * the walked path from the rest, so taking the destination's colour costs nothing. */
+.edge,
+.edgeTraced {
+  fill: none;
+  stroke-linecap: round;
+}
+
 .edge {
-  stroke: var(--line-strong);
-  stroke-width: 1;
+  stroke-width: 2;
 }
 
 .edgeTraced {
-  stroke: var(--ink-secondary);
-  stroke-width: 2;
+  stroke-width: 3.5;
+}
+
+/* Where a connection meets a node. Neutral rather than a ramp step: it marks a join, and
+   colouring it would make it look like a score of its own. */
+.port {
+  fill: var(--surface);
+  stroke: var(--line-strong);
+  stroke-width: 1.25;
 }
 
 .empty {
