@@ -94,9 +94,7 @@ export function EnrolPage() {
                 autoFocus
               />
               <span className={cx(styles.help, hasSpace && styles.helpBad)}>
-                {hasSpace
-                  ? "No spaces — a stray space is invisible and makes a second learner."
-                  : "Whatever your own register calls them."}
+                {hasSpace ? "No spaces." : "Whatever your own register calls them."}
               </span>
             </label>
 
@@ -145,9 +143,7 @@ export function EnrolPage() {
                 }}
                 placeholder="Joined mid-term"
               />
-              <span className={styles.help}>
-                Anything useful that would not identify them to a stranger.
-              </span>
+              <span className={styles.help}>Nothing that would identify them.</span>
             </label>
 
             <button className={styles.primary} type="submit" disabled={!ready}>
@@ -164,8 +160,7 @@ export function EnrolPage() {
             <p className={styles.added}>
               <span aria-hidden="true">✓</span>
               <span>
-                <strong>{justAdded}</strong> added. Record what they answered on the Record
-                answers screen.
+                <strong>{justAdded}</strong> added. Record their answers next.
               </span>
             </p>
           ) : null}
@@ -212,9 +207,8 @@ export function EnrolPage() {
             ))}
           </ul>
           <p className={styles.lawNote}>
-            There is no field for any of these — not hidden, not optional, absent. Which child a
-            code belongs to stays in your own register. That is what Rwanda&rsquo;s Law No.
-            058/2021 means by collecting no more than the purpose needs.
+            There is no field for these. Which child a code belongs to stays in your register,
+            which is what Rwanda&rsquo;s Law No. 058/2021 asks for.
           </p>
         </aside>
       </div>
@@ -228,7 +222,7 @@ export function EnrolPage() {
         {learners.length === 0 ? (
           <p className={styles.empty}>
             Nobody registered yet. The learners already in the system come from the Junyi
-            dataset and are not part of this register.
+            dataset.
           </p>
         ) : (
           <div className={styles.groups}>

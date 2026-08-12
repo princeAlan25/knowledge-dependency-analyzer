@@ -41,16 +41,16 @@ export interface MarkRangeGaugeProps {
  */
 function reading(lowest: number, highest: number, threshold: number): string {
   if (lowest < threshold && highest >= threshold) {
-    return "The range crosses the line, so this mark cannot say whether they have learned it.";
+    return "Crosses the line, so this mark cannot say whether they have learned it.";
   }
   if (highest - lowest > 0.33) {
     return highest < threshold
-      ? "They are clearly not there yet — but the range is wide, so this mark says little about how close they are."
-      : "They are clearly past the line, though the range is wide.";
+      ? "Below the line, so not yet — but too wide to say how close they are."
+      : "Above the line, though the range is wide.";
   }
   return highest < threshold
-    ? "A narrow range below the line: this mark places them, and they have not learned it yet."
-    : "A narrow range above the line: this mark places them, and they have learned it.";
+    ? "Narrow and below the line: they have not learned it yet."
+    : "Narrow and above the line: they have learned it.";
 }
 
 const WIDTH = 560;

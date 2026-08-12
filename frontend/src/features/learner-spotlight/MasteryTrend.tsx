@@ -87,9 +87,7 @@ export function MasteryTrend({ journey, threshold }: MasteryTrendProps) {
 
   if (order.length === 0) {
     return (
-      <p className={styles.empty}>
-        No sessions recorded yet. Record some answers and the movement appears here.
-      </p>
+      <p className={styles.empty}>No sessions recorded yet.</p>
     );
   }
 
@@ -199,10 +197,7 @@ export function MasteryTrend({ journey, threshold }: MasteryTrendProps) {
       </div>
 
       {order.length === 1 ? (
-        <p className={styles.note}>
-          One session so far, so there is nothing to compare it with yet. A second session gives
-          this a direction.
-        </p>
+        <p className={styles.note}>One session so far. A second gives this a direction.</p>
       ) : null}
 
       {active !== null && active !== undefined && hovered !== null ? (
