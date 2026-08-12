@@ -14,6 +14,7 @@ import { cx } from "@shared/lib/cx";
 import { ancestorClosure, layoutDag } from "@shared/lib/dagLayout";
 
 import styles from "./DagExplorer.module.css";
+import { edgePath } from "./edgePath";
 
 const NODE_WIDTH = 168;
 const NODE_HEIGHT = 40;
@@ -56,6 +57,18 @@ export function DagExplorer({
     return layoutDag(closure.nodes, closure.edges);
   }, [failedComponentId, edges]);
 
+  const isTraced = (edge: { prerequisiteId: string; dependentId: string }): boolean =>
+    onPath.has(edge.prerequisiteId) && onPath.has(edge.dependentId);
+
+  const hasPrerequisites = useMemo(
+    () => new Set(layout.edges.map((edge) => edge.dependentId)),
+    [layout.edges],
+  );
+  const hasDependents = useMemo(
+    () => new Set(layout.edges.map((edge) => edge.prerequisiteId)),
+    [layout.edges],
+  );
+
   if (layout.nodes.length === 0) {
     return <p className={styles.empty}>Nothing to draw for {failedComponentId}.</p>;
   }
@@ -68,20 +81,23 @@ export function DagExplorer({
         role="img"
         aria-label={`Prerequisite graph behind ${failedComponentId}, ${String(layout.nodes.length)} components`}
       >
+        {/* Traced edges are drawn after the rest, so the walked path lies over the others
+            instead of disappearing under whichever edge happened to come later in the list. */}
         <g>
-          {layout.edges.map((edge) => {
-            const traced = onPath.has(edge.prerequisiteId) && onPath.has(edge.dependentId);
-            return (
-              <line
+          {[...layout.edges]
+            .sort((a, b) => Number(isTraced(a)) - Number(isTraced(b)))
+            .map((edge) => (
+              <path
                 key={`${edge.prerequisiteId}->${edge.dependentId}`}
-                x1={edge.x1 + NODE_WIDTH / 2}
-                y1={edge.y1}
-                x2={edge.x2 - NODE_WIDTH / 2}
-                y2={edge.y2}
-                className={traced ? styles.edgeTraced : styles.edge}
+                d={edgePath({
+                  x1: edge.x1 + NODE_WIDTH / 2,
+                  y1: edge.y1,
+                  x2: edge.x2 - NODE_WIDTH / 2,
+                  y2: edge.y2,
+                })}
+                className={isTraced(edge) ? styles.edgeTraced : styles.edge}
               />
-            );
-          })}
+            ))}
         </g>
         <g>
           {layout.nodes.map((node) => {
@@ -105,6 +121,15 @@ export function DagExplorer({
                   <text className={styles.weakMark} x={NODE_WIDTH / 2 - 12} dy="0.32em">
                     ?
                   </text>
+                ) : null}
+
+                {/* Ports, drawn only where a connection actually lands. A stub on a node with
+                    nothing attached would promise an edge that does not exist. */}
+                {hasPrerequisites.has(node.id) ? (
+                  <circle cx={-NODE_WIDTH / 2} cy={0} r={3} className={styles.port} />
+                ) : null}
+                {hasDependents.has(node.id) ? (
+                  <circle cx={NODE_WIDTH / 2} cy={0} r={3} className={styles.port} />
                 ) : null}
               </g>
             );
