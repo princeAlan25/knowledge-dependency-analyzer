@@ -37,6 +37,7 @@ import type {
   RegisteredLearner,
 } from "@shared/api/contracts";
 import { cx } from "@shared/lib/cx";
+import { AskModel } from "@shared/ui/AskModel";
 import { Card } from "@shared/ui/Card";
 import { SearchList } from "@shared/ui/SearchList";
 import { StatTile } from "@shared/ui/StatTile";
@@ -649,6 +650,22 @@ function MarksEntry({
           <button className={styles.primary} type="button" disabled={busy} onClick={() => void save()}>
             {busy ? "Saving…" : "Save this mark anyway"}
           </button>
+
+          <AskModel
+            topic="mark_bounds"
+            label="What can this mark actually tell me?"
+            facts={{
+              concept: componentId ?? checked.componentId,
+              mark: `${String(checked.score)} out of ${String(checked.outOf)}`,
+              "lowest estimate this mark allows": `${(checked.lowest * 100).toFixed(0)}%`,
+              "highest estimate this mark allows": `${(checked.highest * 100).toFixed(0)}%`,
+              "estimate that will be saved": `${(checked.assumed * 100).toFixed(0)}%`,
+              "mastery threshold, meaning an estimate at or above this counts as learned": `${(THRESHOLD * 100).toFixed(0)}%`,
+              "too wide to settle mastery": checked.tooAmbiguous ? "yes" : "no",
+              "why the range exists":
+                "a mark records how many answers were right but not their order, and later answers weigh more",
+            }}
+          />
         </div>
       )}
 

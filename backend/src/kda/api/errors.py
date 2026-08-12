@@ -12,6 +12,7 @@ from kda.features.backward_tracing import (
     UnknownStartComponentError,
 )
 from kda.features.curriculum_authoring.errors import UnknownSubDomainError
+from kda.features.explanations import EmptyExplanationError, ExplainerUnavailableError
 from kda.features.knowledge_graph import ComponentNotInGraphError, KnowledgeGraphError
 from kda.features.learners import (
     EmptyAttemptSequenceError,
@@ -117,6 +118,18 @@ def register_error_handlers(app: FastAPI) -> None:
     async def _graph(request: Request, error: KnowledgeGraphError) -> JSONResponse:
         del request
         return _problem(500, "knowledge_graph_error", str(error))
+
+    @app.exception_handler(ExplainerUnavailableError)
+    async def _no_explainer(request: Request, error: ExplainerUnavailableError) -> JSONResponse:
+        del request
+        # 503 rather than 500: nobody having started the gateway is the ordinary state, not a
+        # fault, and the screen is built to lose a paragraph rather than break.
+        return _problem(503, "explainer_unavailable", str(error))
+
+    @app.exception_handler(EmptyExplanationError)
+    async def _empty_explanation(request: Request, error: EmptyExplanationError) -> JSONResponse:
+        del request
+        return _problem(422, "empty_explanation", str(error))
 
     @app.exception_handler(MasteryBackendError)
     async def _backend(request: Request, error: MasteryBackendError) -> JSONResponse:

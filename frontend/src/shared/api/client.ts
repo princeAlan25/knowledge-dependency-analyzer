@@ -17,6 +17,8 @@ import type {
   ConceptOutcomes,
   Diagnosis,
   EvaluationResults,
+  Explanation,
+  ExplanationTopic,
   EvidenceSource,
   GapLocalisationRun,
   GapParameters,
@@ -857,6 +859,31 @@ export async function diagnoseLearner(
       }),
     }),
   );
+}
+
+/**
+ * Ask the model to put figures this system computed into words.
+ *
+ * The figures go in; none comes out. Everything already on the screen was worked out by the
+ * tracer, by BKT or by an evaluation script, and stays there whether this succeeds or not.
+ */
+export async function fetchExplanation(
+  topic: ExplanationTopic,
+  facts: Readonly<Record<string, string>>,
+): Promise<Explanation> {
+  const body = asRecord(
+    await request("/explanations", {
+      method: "POST",
+      body: JSON.stringify({ topic, facts }),
+    }),
+    "explanation",
+  );
+  return {
+    text: asString(body.text, "explanation.text"),
+    model: asString(body.model, "explanation.model"),
+    generatedAt: asString(body.generated_at, "explanation.generated_at"),
+    topic: asString(body.topic, "explanation.topic"),
+  };
 }
 
 export async function createTrace(studentId: string, failedComponentId: string): Promise<Trace> {

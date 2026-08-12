@@ -256,6 +256,34 @@ export interface RecordAttemptsResult {
   readonly attempts: readonly RecordedAttempt[];
 }
 
+/**
+ * What a language model may be asked to explain. A closed set, matching the backend.
+ *
+ * Closed rather than free text because the endpoint puts words to a gateway: an open topic
+ * would turn "explain this figure" into a general chat surface on the project's credentials.
+ */
+export type ExplanationTopic =
+  | "trace_step"
+  | "gap"
+  | "mark_bounds"
+  | "evaluation_metric"
+  | "glossary_term"
+  | "learner_trend";
+
+/**
+ * One short explanation, and who wrote it.
+ *
+ * The model is always named. A paragraph beside a measured figure with no attribution reads as
+ * though the system asserted it, and the difference between what this project computed and
+ * what a model said about it is the difference the thesis turns on.
+ */
+export interface Explanation {
+  readonly text: string;
+  readonly model: string;
+  readonly generatedAt: string;
+  readonly topic: string;
+}
+
 /** A score out of a total, at one concept, as the teacher wrote it. */
 export interface Mark {
   readonly componentId: string;

@@ -23,6 +23,7 @@ import type {
   GapLocalisationRun,
   PredictiveAccuracyRun,
 } from "@shared/api/contracts";
+import { AskModel } from "@shared/ui/AskModel";
 import { Card } from "@shared/ui/Card";
 import { Explain } from "@shared/ui/Explain";
 import { StatTile } from "@shared/ui/StatTile";
@@ -195,6 +196,31 @@ function PredictiveAccuracySection({ run }: { readonly run: PredictiveAccuracyRu
             {preprocessing.componentsTargeted} were fitted.
           </p>
         </div>
+
+        <AskModel
+          topic="evaluation_metric"
+          label="What does this result actually say?"
+          facts={{
+            study: "predictive accuracy on held-out Junyi data",
+            "what this system implements":
+              "standard Bayesian Knowledge Tracing, the published baseline itself",
+            "weighted per-concept AUC, the figure quoted":
+              metrics.weightedComponentAuc.toFixed(4),
+            "median per-concept AUC": metrics.medianComponentAuc.toFixed(4),
+            "pooled AUC": metrics.pooledAuc.toFixed(4),
+            RMSE: metrics.rmse.toFixed(4),
+            "number of concepts scored": String(metrics.componentsScored),
+            "number of predictions made": String(metrics.predictions),
+            "what 0.50 would mean": "a coin flip, carrying no information",
+            "published band for this method on this dataset": "around 0.64",
+            /* Stated rather than left to inference. A model given the figure and the band
+               described this as outperforming the baseline, when the system is the baseline
+               and landing near it is the intended result. */
+            "how to read the published band":
+              "a sanity check, not a competitor. Landing inside it means the baseline was reproduced, which is the goal; it is not an improvement over anything",
+            "run reproducible from its commit": run.provenance.reproducible ? "yes" : "no",
+          }}
+        />
 
         <RunProvenanceBlock provenance={run.provenance} />
       </div>

@@ -34,6 +34,7 @@ from kda.features.curriculum_authoring.repository import (
 )
 from kda.features.diagnostics.probes import ReplayProbeSource
 from kda.features.diagnostics.session import ProbingMasteryProvider
+from kda.features.explanations import LanguageModelExplainer
 from kda.features.knowledge_graph import PrerequisiteGraph, SqlAlchemyKnowledgeGraphRepository
 from kda.features.knowledge_graph.errors import ComponentNotInGraphError
 from kda.features.learners import (
@@ -60,6 +61,7 @@ from kda.features.mastery.repository import (
 )
 from kda.platform.config import get_settings
 from kda.platform.database import session_scope
+from kda.platform.llm import build_client
 
 
 @lru_cache(maxsize=1)
@@ -358,6 +360,27 @@ def _mark_bounds(code: str, marks: Sequence[Mark]) -> Sequence[MarkBounds]:
 
 def get_mark_bounds_reader() -> MarkBoundsReader:
     return _mark_bounds
+
+
+@lru_cache(maxsize=1)
+def get_explainer() -> LanguageModelExplainer:
+    """One client for the gateway, reused across requests.
+
+    Cached like the graph rather than built per call: an httpx client pools connections, and a
+    new one per button press would open a socket each time for a feature nobody is obliged to
+    use. Nothing here reaches the gateway until `explain` is called, so a missing OmniRoute
+    costs nothing at startup.
+    """
+    settings = get_settings()
+    return LanguageModelExplainer(
+        client=build_client(
+            base_url=str(settings.llm_base_url),
+            api_key=settings.llm_api_key.get_secret_value(),
+            timeout_seconds=settings.llm_timeout_seconds,
+        ),
+        model=settings.llm_model,
+        temperature=settings.llm_temperature,
+    )
 
 
 def get_curriculum_repository() -> Iterator[CurriculumRepository]:
