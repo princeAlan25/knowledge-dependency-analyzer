@@ -13,7 +13,6 @@
  */
 
 import type { Trace } from "@shared/api/contracts";
-import { Badge } from "@shared/ui/Badge";
 import { Explain } from "@shared/ui/Explain";
 import { cx } from "@shared/lib/cx";
 
@@ -21,6 +20,30 @@ import styles from "./GapReport.module.css";
 
 export interface GapReportProps {
   readonly trace: Trace;
+}
+
+function verdictOf(mastered: boolean): string {
+  return mastered ? "they know it" : "not learned yet";
+}
+
+/**
+ * What a discriminability figure means, said rather than symbolised.
+ *
+ * `d=0.58` was on screen before. It is the gap between how often someone who knows a concept
+ * answers correctly and how often someone who does not - the number the BKT literature works
+ * in, and nothing at all to a teacher. The bands below are the reading; the exact figure stays
+ * available on hover for anyone who wants it.
+ */
+function weaknessOf(discriminability: number): string {
+  if (discriminability < 0.35) {
+    return "Someone who has not learned this answers correctly almost as often as someone who has, so this verdict is barely better than a guess.";
+  }
+  return "The questions here only partly separate having learned it from guessing, so treat this as a suggestion rather than a finding.";
+}
+
+function separationTitle(discriminability: number): string {
+  const points = (discriminability * 100).toFixed(0);
+  return `Knowing this concept makes a learner ${points} percentage points more likely to answer correctly. Below 60 is treated as too little to rely on.`;
 }
 
 export function GapReport({ trace }: GapReportProps) {
@@ -67,8 +90,8 @@ export function GapReport({ trace }: GapReportProps) {
       ) : null}
 
       <h4 className={styles.stepsHeading}>
-        The walk, in order · {trace.visited} concept{trace.visited === 1 ? "" : "s"} ·{" "}
-        <Explain term="threshold">threshold {trace.threshold.toFixed(2)}</Explain>
+        The walk, in order · {trace.visited} concept{trace.visited === 1 ? "" : "s"} · counts as
+        learned above {(trace.threshold * 100).toFixed(0)}%
       </h4>
 
       <ol className={styles.steps}>
@@ -79,29 +102,37 @@ export function GapReport({ trace }: GapReportProps) {
             style={{ marginLeft: `${(Math.min(step.depth, 6) * 0.55).toFixed(2)}rem` }}
           >
             <code className={styles.stepName}>{step.componentId}</code>
-            <div className={styles.stepFacts}>
-              <span className={cx(styles.confidence, "tabular")}>
-                {(step.posterior * 100).toFixed(0)}%
-              </span>
-              <Badge tone={step.mastered ? "good" : "critical"}>
-                {step.mastered ? "knows it" : "does not"}
-              </Badge>
-              {step.weak ? (
-                <>
-                  <Badge tone="warning">unreliable</Badge>
-                  {/* The number stays on the page, not only in the chart's tooltip: a value
-                      reachable solely by hovering is not reachable at all for many readers. */}
-                  <Explain term="discriminability">
-                    <span className={styles.evidence}>d={step.discriminability.toFixed(2)}</span>
-                  </Explain>
-                </>
-              ) : null}
-              {step.evidence === "pooled" ? (
-                <Explain term="pooled">
-                  <span className={styles.evidence}>average data</span>
-                </Explain>
-              ) : null}
-            </div>
+
+            {/* One sentence rather than four chips. "32%" and a chip reading "does not" left
+                the reader to supply both the noun and the verb. */}
+            <p className={styles.reading}>
+              <strong className="tabular">{(step.posterior * 100).toFixed(0)}%</strong> likely to
+              have learned it — <span className={styles.verdict}>{verdictOf(step.mastered)}</span>
+            </p>
+
+            <span className={styles.meter} aria-hidden="true">
+              <span
+                className={cx(styles.meterFill, step.mastered && styles.meterFillPassed)}
+                style={{ width: `${(step.posterior * 100).toFixed(1)}%` }}
+              />
+              <span
+                className={styles.meterThreshold}
+                style={{ left: `${(trace.threshold * 100).toFixed(1)}%` }}
+              />
+            </span>
+
+            {step.weak ? (
+              <p className={styles.why} title={separationTitle(step.discriminability)}>
+                {weaknessOf(step.discriminability)}
+              </p>
+            ) : null}
+
+            {step.evidence === "pooled" ? (
+              <p className={styles.why}>
+                Judged on an average across the graph, because this concept had too little data
+                of its own.
+              </p>
+            ) : null}
           </li>
         ))}
       </ol>

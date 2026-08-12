@@ -71,25 +71,18 @@
   min-width: 0;
 }
 
-/* At full width each step is one row: the name takes the space it needs and the facts sit
-   together at the right, where they can be scanned down the column. Below that width the
-   grid collapses and the facts wrap under the name rather than being squeezed. */
+/* Each step stacks: the concept, then what was concluded about it, then the bar, then any
+   caveat. It sat as a row of chips before - a bare percentage next to a chip reading "does
+   not" - which left the reader to supply both the noun and the verb. */
 .step {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  align-items: center;
-  gap: 0.3rem 1rem;
-  padding: 0.55rem 0.75rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding: 0.6rem 0.75rem;
   border: 1px solid var(--line);
   border-radius: var(--radius-sm);
   background: var(--surface);
   min-width: 0;
-}
-
-@media (max-width: 640px) {
-  .step {
-    grid-template-columns: 1fr;
-  }
 }
 
 .stepGap {
@@ -105,24 +98,59 @@
   line-height: 1.35;
 }
 
-.stepFacts {
-  display: flex;
-  align-items: center;
-  gap: 0.45rem;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-}
-
-.confidence {
-  font-family: var(--mono);
-  font-size: 0.82rem;
-  font-weight: 600;
+.reading {
+  margin: 0;
+  font-size: 0.81rem;
+  line-height: 1.45;
   color: var(--ink-secondary);
-  min-width: 2.8rem;
-  text-align: right;
 }
 
-.evidence {
-  font-size: 0.74rem;
+.reading strong {
+  color: var(--ink);
+  font-size: 0.88rem;
+}
+
+.verdict {
+  color: var(--ink);
+  font-weight: 500;
+}
+
+/* The same figure again, positioned against the line it is judged by. A percentage alone does
+   not say whether it is close to the threshold or nowhere near it. */
+.meter {
+  position: relative;
+  display: block;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--neutral-soft);
+  overflow: hidden;
+}
+
+.meterFill {
+  display: block;
+  height: 100%;
+  background: var(--ink-muted);
+  border-radius: 3px;
+}
+
+.meterFillPassed {
+  background: var(--good);
+}
+
+/* Where "counts as learned" sits. Drawn on every bar, so each concept is read against the
+   same decision rather than against the others. */
+.meterThreshold {
+  position: absolute;
+  top: -1px;
+  bottom: -1px;
+  width: 2px;
+  background: var(--ink);
+  opacity: 0.55;
+}
+
+.why {
+  margin: 0;
+  font-size: 0.76rem;
+  line-height: 1.5;
   color: var(--ink-muted);
 }

@@ -59,33 +59,64 @@ describe("GapReport", () => {
   it("stays quiet when every verdict holds", () => {
     render(<GapReport trace={trace()} />);
 
-    expect(screen.queryByText(/unreliable/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/barely better than a guess/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/cannot settle/i)).not.toBeInTheDocument();
   });
 
-  it("shows each visited concept's confidence as a percentage", () => {
+  it("says what the percentage is a percentage of", () => {
+    /** "20%" on its own left the reader to supply the noun. */
     render(<GapReport trace={trace()} />);
 
     expect(screen.getByText("20%")).toBeInTheDocument();
-    expect(screen.getByText("30%")).toBeInTheDocument();
+    expect(screen.getAllByText(/likely to have learned it/i)).toHaveLength(2);
   });
 
-  it("keeps the discriminability number on the page rather than only in a tooltip", () => {
+  it("says what a weak verdict means instead of printing its symbol", () => {
+    /**
+     * `d=0.42` was on screen before: the discriminability figure from the BKT literature, and
+     * nothing at all to a teacher. The number stays reachable in the title; the row says what
+     * it implies.
+     */
     render(<GapReport trace={trace({ steps: [step("top", 0.2, true)] })} />);
 
-    expect(screen.getByText(/d=0\.42/)).toBeInTheDocument();
+    expect(screen.queryByText(/d=0\.42/)).not.toBeInTheDocument();
+    expect(screen.getByText(/only partly separate having learned it from guessing/i)).toBeInTheDocument();
   });
 
-  it("states the threshold the verdicts were taken against", () => {
+  it("puts the discriminability figure in reach without putting it on the page", () => {
+    render(<GapReport trace={trace({ steps: [step("top", 0.2, true)] })} />);
+
+    expect(
+      screen.getByTitle(/42 percentage points more likely to answer correctly/i),
+    ).toBeInTheDocument();
+  });
+
+  it("is blunter when the questions barely separate knowing from guessing at all", () => {
+    const barely = { ...step("top", 0.2, true), discriminability: 0.2 };
+
+    render(<GapReport trace={trace({ steps: [barely] })} />);
+
+    expect(screen.getByText(/barely better than a guess/i)).toBeInTheDocument();
+  });
+
+  it("states the threshold in the terms the rest of the screen uses", () => {
     render(<GapReport trace={trace()} />);
 
-    expect(screen.getByText(/threshold 0\.95/i)).toBeInTheDocument();
+    expect(screen.getByText(/counts as learned above 95%/i)).toBeInTheDocument();
   });
 
   it("says plainly whether the learner knows each concept", () => {
     render(<GapReport trace={trace({ steps: [step("top", 0.99), step("base", 0.1)] })} />);
 
-    expect(screen.getByText("knows it")).toBeInTheDocument();
-    expect(screen.getByText("does not")).toBeInTheDocument();
+    expect(screen.getByText("they know it")).toBeInTheDocument();
+    expect(screen.getByText("not learned yet")).toBeInTheDocument();
+  });
+
+  it("explains pooled evidence rather than labelling it 'average data'", () => {
+    const pooled: TraceStep = { ...step("top", 0.4), evidence: "pooled" };
+
+    render(<GapReport trace={trace({ steps: [pooled] })} />);
+
+    expect(screen.getByText(/too little data of its own/i)).toBeInTheDocument();
   });
 });
