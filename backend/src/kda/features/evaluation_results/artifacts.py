@@ -33,13 +33,19 @@ class Artifact:
 
     @property
     def reproducible(self) -> bool:
-        """False when the run came from a modified working tree.
+        """False when the commit names no tree the run could be repeated from.
 
-        The commit is suffixed `-dirty` in that case. A result whose code is not in the commit
-        it names cannot be reproduced from that commit, and saying so on screen is cheaper
-        than someone discovering it in a viva.
+        Two cases: `-dirty`, meaning the tree carried changes that commit does not contain,
+        and `unknown`, meaning git could not be asked at all. Neither can be re-run from, and
+        saying so on screen is cheaper than someone discovering it in a viva.
+
+        The same rule is applied by `kda.platform.provenance` where the commit is written.
+        Deliberately restated here rather than imported: this slice is contractually barred
+        from reaching into the platform layer, because an import from there is how live
+        application state would find its way onto a screen that must only show what the
+        artifacts say. One duplicated comparison is the cheaper side of that trade.
         """
-        return not self.commit.endswith("-dirty")
+        return self.commit != "unknown" and not self.commit.endswith("-dirty")
 
 
 def load_all(results_dir: Path) -> tuple[Artifact, ...]:

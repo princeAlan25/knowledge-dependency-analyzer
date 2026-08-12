@@ -187,6 +187,13 @@ def test_a_clean_commit_is_reported_as_reproducible(tmp_path: Path) -> None:
     assert collect(tmp_path).predictive_accuracy[0].provenance.reproducible is True
 
 
+def test_a_run_with_no_commit_at_all_is_not_reported_as_reproducible(tmp_path: Path) -> None:
+    """An artifact written where git could not answer names no tree to re-run from."""
+    write(tmp_path, "predictive_accuracy_a.json", predictive(commit="unknown"))
+
+    assert collect(tmp_path).predictive_accuracy[0].provenance.reproducible is False
+
+
 def test_one_unreadable_file_does_not_hide_the_studies_that_loaded(tmp_path: Path) -> None:
     """The failure this guards against is a defense demo going blank over a stale artifact."""
     write(tmp_path, "predictive_accuracy_a.json", predictive())

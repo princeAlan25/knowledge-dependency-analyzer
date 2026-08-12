@@ -1278,9 +1278,13 @@ individual component.
   failed. Every one of them has a fitted P(L0) high enough to clear the threshold on weak
   evidence.
 - One injected gap per learner. Real learners have several.
-- Both artifacts record their commit with a `-dirty` suffix: they were produced from the
-  working tree before the branch was committed. Re-running from a clean checkout at the merge
-  commit reproduces the same values with a clean SHA, since every stochastic step is seeded.
+- The two artifacts written on 2 August record their commit with a `-dirty` suffix: the study
+  script was still untracked when they ran, so the SHA they name does not contain the code that
+  produced them. Configuration A has since been re-run from a clean tree at `bdb2942` and
+  reproduced every recorded value exactly — the same hits, mean probes and mean concepts
+  visited at all thirty threshold-and-budget points, despite eleven commits in between.
+  Configuration B's clean re-run is still outstanding. The original artifacts are kept rather
+  than deleted, and still show as unreproducible on screen, because they were.
 
 ### Study 3 — not yet measured
 
@@ -1305,12 +1309,22 @@ Runs happen in a terminal, and the page shows what they left.
 Each result carries the run that produced it: the commit, the seed, the dataset checksums, the
 duration, and the artifact filename. A run whose commit ends `-dirty` is called out on the face
 of the result, because the code that produced it is not the code that commit holds, and it
-therefore cannot be reproduced from the SHA it names. Both gap-localisation artifacts currently
-on disk are in that state; see the note under study 2.
+therefore cannot be reproduced from the SHA it names. A run recording no commit at all counts
+the same way: a tree nobody could verify must not read as a tree someone did. The two
+gap-localisation artifacts from 2 August are in that state; see the note under study 2.
 
-Every artifact is shown, not just the newest per study. The two gap-localisation runs answer
-different questions — one sweeps the mastery threshold, the other sweeps the probe budget more
-deeply — and reducing the study to its most recent file would silently discard the other.
+What the suffix means is worth stating precisely, because getting it wrong in either direction
+costs something. It marks a working tree carrying source the commit does not contain. It does
+not mark the results directory: a study writes its artifact there as it finishes, so the second
+of two studies run back to back would otherwise be stamped unreproducible on the strength of
+the first one's output, with nothing about the code having changed. That is measured against
+the run's inputs, not its outputs, and `kda/platform/provenance.py` holds the single copy of
+the rule.
+
+Every artifact is shown, not just the newest per study. Configurations answering different
+questions sit side by side — one sweeps the mastery threshold, the other sweeps the probe
+budget more deeply — and so does a re-run against the original it reproduces, which is what
+makes the reproduction visible rather than merely claimed.
 
 Two charts carry the results, and both are single-hue by construction:
 

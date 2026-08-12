@@ -1,6 +1,6 @@
 # Project State
 
-**Last updated:** 2026-08-08  **Branch:** `feature/llm-proposer`  **Days to feature freeze (Aug 27):** 19  **Days to deadline (Aug 31):** 23
+**Last updated:** 2026-08-12  **Branch:** `feature/llm-proposer`  **Days to feature freeze (Aug 27):** 15  **Days to deadline (Aug 31):** 19
 
 ## Phase
 
@@ -9,9 +9,13 @@ Phases 0 through 6 complete and merged. Phase 7's teacher dashboard, Phase 8's w
 on `feature/llm-proposer`, not yet merged.
 
 **What is built is not the same as what is measured.** Phase 8's gate is not met: the pipeline
-runs and 170 candidate relations are stored, but **0 of 170 have been reviewed by a lecturer**,
-so there is no model-expert agreement figure and no inter-rater figure. That is the single
-outstanding item on the critical path, and it is not something the agent can close.
+runs and 170 candidate relations are stored, but the only verdicts on them are **18 test
+verdicts entered during development** — under the names `Dr Uwase` (5), `prince` (6) and a
+keyboard-mash `adfn akucakxucb` (7), all of them "accept". No lecturer has reviewed anything,
+so there is no model-expert agreement figure and no inter-rater figure. Those 18 rows are
+currently counted in the agreement statistic and should be cleared before any real review
+begins, or the first genuine verdict lands on top of noise. That is the single outstanding
+item on the critical path, and it is not something the agent can close.
 
 Remaining: Phase 7's student practice flow, Phase 8's lecturer review (the gate above), Phase
 9's study 3 (usability), Phase 10 (thesis artifacts).
@@ -40,6 +44,53 @@ dashboard redesign, the learner profile, and the evaluation screen.
 
 The sections below record each phase as it landed, newest first. They are a log rather than a
 plan; the plan is *Next 3 actions* at the end.
+
+## The provenance stamp, 2026-08-12
+
+Study 2's two artifacts had carried `-dirty` commits since 2 August, meaning neither could be
+reproduced from the SHA it named. Re-running them from a clean tree found the cause, and it was
+not the one recorded at the time.
+
+**Configuration A reproduced exactly.** All thirty threshold-and-budget points came back
+identical — same hits, same mean probes, same mean concepts visited, to every decimal recorded.
+The traversal and halt condition had not moved since the original run despite eleven commits in
+between, which is what a seeded pipeline is supposed to do and had not until now been shown.
+
+**Configuration B came back dirty again, and that was the real defect.** The stamp asked
+`git status --porcelain`, which counts untracked files. Configuration A had just written its
+artifact into `evaluation/results/`, so by the time B started, the tree carried a file A had
+created — and B was recorded as unreproducible on the strength of its predecessor's output.
+Any two studies run back to back hit this; the second is always marked. The original 2 August
+runs were dirty for a different and legitimate reason on top of this one: the study script
+itself was untracked at the time, which is why `evaluation/gap_localisation.py` appears in the
+history as 376 added lines and no deleted ones.
+
+**Decisions taken**
+
+- **The stamp describes a run's inputs, not its outputs.** The dirtiness check now excludes
+  `evaluation/results/` by git pathspec. A file a run produced cannot have changed the code
+  that produced it, so counting it as a modification states something false. Everything else
+  still counts, including untracked source, which is the case that made the first runs dirty.
+- **Silence from git is not cleanliness.** If `git status` cannot be run at all, the commit is
+  marked dirty rather than clean. The old code treated an unanswerable tree as a verified one.
+  For the same reason `unknown` now reads as not reproducible on the evaluation screen; it
+  previously read as reproducible, because the test was only for the `-dirty` suffix.
+- **The logic moved into `kda/platform/provenance.py`.** It had been copied verbatim into both
+  runners, so the bug existed twice. `evaluation/` is outside mypy's packages and pytest's
+  testpaths, so nothing there is type-checked or tested; the package is where the tooling
+  reaches, and the runners already put `backend/src` on the path to import study logic.
+- **`evaluation_results` restates the rule rather than importing it.** Its import contract bars
+  the whole `kda.platform` package, because an import from there is how live application state
+  would reach a screen that must only show what the artifacts say. `provenance` is a pure
+  predicate and would have been harmless, but a blanket ban needs no case-by-case judgement and
+  one duplicated comparison is the cheaper side of that trade. The contract was left alone.
+
+**446 backend passed** (up from 435: ten for the stamp, one for `unknown`), 11 contracts kept,
+`ruff` and `mypy --strict` clean over both the package and the runners — the runners are linted
+for the first time here.
+
+Configuration B still needs its clean re-run. It cannot happen until this fix is committed,
+because the fix is itself a source change and would stamp the run dirty.
 
 ## The learner workspace, 2026-08-08
 
@@ -1411,7 +1462,7 @@ section above.
 
 Added 2026-08-06:
 
-- **Both gap-localisation artifacts were produced from a modified working tree**; their commits end `-dirty`, so neither is reproducible from the SHA it names. Every stochastic step is seeded, so a clean re-run should reproduce them exactly — but until it has been done, the thesis cannot quote them as reproducible. The evaluation screen now states this on the result itself rather than in a footnote. Study 1's artifact is clean.
+- ~~**Both gap-localisation artifacts were produced from a modified working tree.**~~ Half closed on 2026-08-12. Configuration A has a clean re-run at `bdb2942` that reproduced the original to every recorded decimal, so the numbers are now demonstrated rather than believed. Configuration B is still outstanding and waits on the provenance fix being committed. The two original `-dirty` artifacts remain on disk as the record and still show as unreproducible on the evaluation screen, which is correct: they were.
 - **Postgres was not reachable during the 2026-08-06 verification run**, so 26 `requires_database` tests skipped rather than ran. Docker Desktop was simply not running on the Windows host; ports 5433 and 20128 were both refused. This does not contradict the standing note below — when Docker Desktop is up, the port is published and the tests run. It does mean the DB-backed tests on `feature/llm-proposer` were last exercised on 2026-08-03, and CI is what covers them now.
 
 Closed on 2026-08-02:
@@ -1425,21 +1476,20 @@ Closed on 2026-08-02:
 
 ## Next 3 actions
 
-Updated 2026-08-06. The first two are not code, and that is the point: everything the agent can
+Updated 2026-08-12. The first two are not code, and that is the point: everything the agent can
 build alone is now built, and both remaining gates need people whose time has lead time.
 
-1. **A lecturer at `#/review`.** Phase 8's gate. 170 candidate relations are stored and 0 are
-   judged, so there is no agreement statistic and the novelty claim currently has a pipeline
-   behind it and no evidence. One afternoon closes it; two lecturers are needed if inter-rater
-   kappa is wanted, and the charter's Phase 8 gate asks for it. **Only Prince can arrange this,
-   and it is the longest pole on the board.**
+1. **A lecturer at `#/review`.** Phase 8's gate. 170 candidate relations are stored and the only
+   verdicts on them are the 18 test rows described under *Phase*, so there is no agreement
+   statistic and the novelty claim currently has a pipeline behind it and no evidence. Clear the
+   test verdicts first. One afternoon closes it; two lecturers are needed if inter-rater kappa is
+   wanted, and the charter's Phase 8 gate asks for it. **Only Prince can arrange this, and it is
+   the longest pole on the board.**
 2. **Participants for Phase 9, study 3.** System Usability Scale, 5–8 consented people, on the
    practice and review screens. Same lead-time problem; start recruiting now rather than when
    there is a slot for the sessions.
-3. **Re-run both gap-localisation studies from a clean tree.** Both artifacts carry `-dirty`
-   commits, so neither is reproducible from the SHA it names, and the evaluation screen now says
-   so on the face of the result. The numbers are believed correct — every stochastic step is
-   seeded — but "believed correct" is not the standard the thesis is held to.
+3. **Re-run study 2's configuration B from a clean tree.** One command once the provenance fix
+   is committed. Configuration A is already done and reproduced exactly.
 
 Then, in order of value: Phase 10's thesis artifacts, and Phase 7's student practice flow. The
 practice flow needs an HTTP endpoint for serving probes interactively, which does not exist —
@@ -1449,6 +1499,6 @@ sacrifice and the dashboard is the demo, so it is genuinely optional.
 Deferred deliberately: the Concept Bank's signed JSON export/import mock, which the charter
 scopes as a mock and places first in the order of sacrifice.
 
-Standing constraint: feature freeze is 27 August, 21 days out. Phase 9 must not be sacrificed.
+Standing constraint: feature freeze is 27 August, 15 days out. Phase 9 must not be sacrificed.
 On the charter's order of sacrifice — frontend polish first, then Phase 8's breadth, then the
 export/import mock — Phase 8 staying at one sub-domain is the plan, not the fallback.

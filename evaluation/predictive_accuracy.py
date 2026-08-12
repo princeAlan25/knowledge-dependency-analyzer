@@ -13,7 +13,6 @@ not be quoted as a result.
 
 import argparse
 import json
-import subprocess
 import sys
 from dataclasses import asdict
 from datetime import UTC, datetime
@@ -28,6 +27,7 @@ from kda.features.mastery.attempts import (  # noqa: E402
     AttemptLog,
 )
 from kda.features.mastery.evaluation import DEFAULT_HELDOUT_FRACTION, evaluate  # noqa: E402
+from kda.platform.provenance import current_commit, dataset_provenance  # noqa: E402
 
 DATA = REPOSITORY / "backend" / "data" / "raw"
 PARQUET = DATA / "junyi_problem_log.parquet"
@@ -76,9 +76,9 @@ def main(argv: list[str] | None = None) -> int:
         "started_utc": started.isoformat(),
         "finished_utc": finished.isoformat(),
         "duration_seconds": round((finished - started).total_seconds(), 1),
-        "commit": _current_commit(),
+        "commit": current_commit(REPOSITORY),
         "seed": arguments.seed,
-        "dataset": _dataset_provenance(),
+        "dataset": dataset_provenance(REDUCTION_REPORT),
         "preprocessing": {
             "heldout_fraction": arguments.heldout_fraction,
             "split_unit": "student",
@@ -129,46 +129,6 @@ def _render(score: object) -> dict[str, float]:
         "guesses": parameters.guesses.value,
         "slips": parameters.slips.value,
     }
-
-
-def _dataset_provenance() -> dict[str, object]:
-    if not REDUCTION_REPORT.is_file():
-        return {"reduction_report": "missing"}
-    report = json.loads(REDUCTION_REPORT.read_text(encoding="utf-8"))
-    return {
-        "name": "junyi_2015_chang",
-        "problem_log_sha256": report.get("source_sha256"),
-        "reduced_parquet_sha256": report.get("destination_sha256"),
-        "rows": report.get("rows_read"),
-        "reduced_by_commit": report.get("commit"),
-    }
-
-
-def _current_commit() -> str:
-    """The commit, marked dirty when the tree carries changes that commit does not contain.
-
-    A bare SHA on a result produced from a modified working tree names code that never
-    produced it, which is worse than no SHA at all: it looks reproducible and is not.
-    """
-    head = _git("rev-parse", "HEAD")
-    if head is None:
-        return "unknown"
-    modified = _git("status", "--porcelain")
-    return f"{head}-dirty" if modified else head
-
-
-def _git(*arguments: str) -> str | None:
-    try:
-        completed = subprocess.run(
-            ["git", *arguments],
-            capture_output=True,
-            text=True,
-            check=True,
-            cwd=REPOSITORY,
-        )
-    except (subprocess.CalledProcessError, FileNotFoundError):
-        return None
-    return completed.stdout.strip()
 
 
 if __name__ == "__main__":
