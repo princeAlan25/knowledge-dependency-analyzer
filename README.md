@@ -1262,6 +1262,55 @@ study existed, so the agreement is a check on the choice, not a justification co
 after it. Lower thresholds do worse for the reason the rest of this section describes: they
 declare components mastered on weaker evidence, so the walk halts later still.
 
+**Against the alternatives.** A localisation rate means nothing on its own: 0.135 is either
+worth having or worthless entirely depending on what the alternatives manage. The study
+therefore diagnoses the same 200 learners with four other strategies, using the same BKT
+estimator, the same threshold and the same budget. Only the search differs, so any difference
+between two rows is a statement about how the concepts were chosen and nothing else.
+
+Three of the alternatives ask the learner nothing, and say what accuracy costs zero questions.
+The fourth probes every estimable prerequisite and then applies the tracer's own rule, so it
+says what that rule achieves when search is free rather than adaptive.
+
+At a budget of 160 and threshold 0.95, 200 learners:
+
+| Strategy | Exact | 95% CI (Wilson) | Mean probes | Mean components assessed |
+|---|---|---|---|---|
+| Reteach the failed component | 0.000 | [0.000, 0.019] | 0.0 | 0.0 |
+| Random estimable prerequisite | 0.015 | [0.005, 0.043] | 0.0 | 0.0 |
+| Deepest estimable prerequisite | 0.050 | [0.027, 0.090] | 0.0 | 0.0 |
+| Assess every prerequisite | 0.090 | [0.058, 0.138] | 146.5 | 90.5 |
+| **Backward tracer** | **0.135** | [0.094, 0.189] | 44.6 | 9.7 |
+
+Reteaching the failed component scores zero by construction, not by measurement: the study
+injects the gap at an ancestor and never at the failed component itself, so the strategy cannot
+be right here. It is in the table because it is current practice and because it is the only row
+that asks the learner nothing at all — it sets the burden against which everything else is
+spending.
+
+**On accuracy, the tracer beats everything that asks nothing.** Its interval does not overlap
+random selection's, so nine times chance is a real separation rather than a lucky sample. It
+also clears the structural heuristic of teaching the most foundational prerequisite, though by
+a margin thin enough to state precisely: [0.094, 0.189] against [0.027, 0.090], adjacent rather
+than distant. What the tracer does not do is beat exhaustive assessment. Those two intervals
+overlap across most of their range, and 200 trials cannot separate them.
+
+**On burden, the separation is large and is the stronger result.** The tracer reaches an
+accuracy indistinguishable from assessing everything while asking 44.6 questions instead of
+146.5, and touching 9.7 concepts instead of 90.5 — 70% fewer questions and 89% fewer concepts.
+The reason is visible in the same two rows. Exhaustive assessment spreads its 160-probe budget
+across every prerequisite at roughly 1.6 probes each, which is too thin to move a posterior
+anywhere; the walk spends 4.6 on each of the few concepts whose answer changes the diagnosis.
+Adaptive search does not gather more evidence here, it gathers evidence where a decision
+depends on it.
+
+That is the defensible form of the claim, and it is narrower than "the system finds gaps
+better". The traversal earns its place by making a diagnosis affordable to sit through, at an
+accuracy no worse than testing everything and well above anything free. It does not earn it by
+being accurate in absolute terms: one diagnosis in seven is exact, and the section above
+explains why the ceiling is the discriminative power of the fitted parameters rather than the
+search.
+
 **What this does and does not establish.** It measures the traversal, the halt condition and
 the probe budget working together on responses drawn from parameters fitted to Junyi. It does
 not measure how well BKT models real people; study 1 does that, separately. The traversal
@@ -1278,6 +1327,12 @@ individual component.
   failed. Every one of them has a fitted P(L0) high enough to clear the threshold on weak
   evidence.
 - One injected gap per learner. Real learners have several.
+- The comparison holds the estimator fixed and varies only the search, so it says what the
+  traversal contributes and nothing about whether BKT is the right estimator. A better mastery
+  model would move every row in the table, including the baselines.
+- Exhaustive assessment is a comparator, not a ceiling. It applies the tracer's decision rule
+  to every prerequisite under the same budget; a strategy that spent a larger budget, or spent
+  it more cleverly, is not represented.
 - The two artifacts written on 2 August record their commit with a `-dirty` suffix: the study
   script was still untracked when they ran, so the SHA they name does not contain the code that
   produced them. Both configurations have since been re-run from a clean tree — A at `bdb2942`,

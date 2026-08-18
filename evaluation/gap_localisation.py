@@ -43,9 +43,15 @@ from kda.features.diagnostics import (  # noqa: E402
     DEFAULT_PROBES_PER_COMPONENT,
     DEFAULT_RESPONSES_PER_COMPONENT,
     DEFAULT_THRESHOLDS,
+    BackwardWalk,
     BudgetSummary,
+    DeepestEstimableAncestor,
+    ExhaustiveEarliestUnmastered,
     GraphView,
+    LocalisationStrategy,
     LocalisationStudy,
+    RandomEstimableAncestor,
+    ReteachFailedComponent,
     SimulatedLearner,
     TrialOutcome,
     choose_failed_components,
@@ -96,6 +102,14 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--reference-threshold", type=float, default=get_settings().mastery_threshold
     )
+    parser.add_argument(
+        "--skip-baselines",
+        action="store_true",
+        help=(
+            "measure the tracer alone. Faster, but the resulting artifact carries a "
+            "localisation rate with nothing to read it against"
+        ),
+    )
     arguments = parser.parse_args(argv)
     responses_per_component = arguments.responses_per_component or max(
         arguments.probes_per_component, DEFAULT_RESPONSES_PER_COMPONENT
@@ -139,19 +153,37 @@ def main(argv: list[str] | None = None) -> int:
     reference = arguments.reference_threshold
     measured: list[tuple[float, list[tuple[BudgetSummary, tuple[TrialOutcome, ...]]]]] = []
     for threshold in sorted(set(arguments.thresholds)):
-        study = LocalisationStudy(
+        walk = BackwardWalk(
             graph=graph,
-            view=view,
             stored=stored,
             pooled=pooled,
             threshold=Probability(threshold),
             per_component=arguments.probes_per_component,
         )
+        study = LocalisationStudy(strategy=walk, view=view, stored=stored)
         rows = []
         for budget in budgets:
             outcomes = study.run(learners, budget)
             rows.append((summarise(budget, outcomes), outcomes))
         measured.append((threshold, rows))
+
+    compared = _compare(
+        strategies=_baselines(
+            view=view,
+            graph=graph,
+            stored=stored,
+            pooled=pooled,
+            threshold=Probability(reference),
+            per_component=arguments.probes_per_component,
+            seed=arguments.seed,
+        )
+        if not arguments.skip_baselines
+        else (),
+        learners=learners,
+        budgets=budgets,
+        view=view,
+        stored=stored,
+    )
     finished = datetime.now(UTC)
 
     artifact = {
@@ -199,6 +231,30 @@ def main(argv: list[str] | None = None) -> int:
             }
             for threshold, rows in measured
         ],
+        # The same learners diagnosed by strategies that are not the tracer, at the reference
+        # threshold only. This is what makes the headline a comparison rather than a bare rate:
+        # three of these ask the learner nothing, so they say what accuracy costs zero probes,
+        # and one probes every ancestor, so it says what the tracer's rule achieves when search
+        # is free. Absent from the artifact entirely when --skip-baselines was passed, rather
+        # than present and empty, because an empty comparison and an unrun one are different
+        # claims.
+        **(
+            {
+                "baseline_threshold": reference,
+                "per_strategy": [
+                    {
+                        "strategy": name,
+                        "per_budget": [
+                            _budget_record(summary, outcomes, stored, detailed=False)
+                            for summary, outcomes in rows
+                        ],
+                    }
+                    for name, rows in compared
+                ],
+            }
+            if compared
+            else {}
+        ),
     }
 
     RESULTS.mkdir(parents=True, exist_ok=True)
@@ -211,8 +267,71 @@ def main(argv: list[str] | None = None) -> int:
         sys.stdout.write(f"threshold {threshold}{marker}\n")
         for summary, _ in rows:
             sys.stdout.write(f"  {summary.render()}\n")
+
+    if compared:
+        sys.stdout.write(f"\nagainst the alternatives, at threshold {reference}\n")
+        for name, rows in compared:
+            for summary, _ in rows:
+                sys.stdout.write(f"  {summary.render()}\n")
+            del name
+
     sys.stdout.write(f"artifact {destination}\n")
     return 0
+
+
+def _baselines(
+    view: GraphView,
+    graph: PrerequisiteGraph,
+    stored: Mapping[KnowledgeComponentId, StoredParameters],
+    pooled: BktParameters,
+    threshold: Probability,
+    per_component: int,
+    seed: int,
+) -> tuple[LocalisationStrategy, ...]:
+    """Everything the tracer is measured against, plus the tracer itself.
+
+    The tracer is re-run here rather than reusing its row from the threshold sweep. The rows
+    are identical, and that is the point: a comparison table assembled from two different code
+    paths invites the question of whether the paths agree, and re-running costs seconds.
+    """
+    return (
+        ReteachFailedComponent(),
+        RandomEstimableAncestor(view=view, stored=stored, seed=seed),
+        DeepestEstimableAncestor(view=view, stored=stored),
+        ExhaustiveEarliestUnmastered(
+            view=view,
+            stored=stored,
+            pooled=pooled,
+            threshold=threshold,
+            per_component=per_component,
+        ),
+        BackwardWalk(
+            graph=graph,
+            stored=stored,
+            pooled=pooled,
+            threshold=threshold,
+            per_component=per_component,
+        ),
+    )
+
+
+def _compare(
+    strategies: Sequence[LocalisationStrategy],
+    learners: Sequence[SimulatedLearner],
+    budgets: Sequence[int],
+    view: GraphView,
+    stored: Mapping[KnowledgeComponentId, StoredParameters],
+) -> list[tuple[str, list[tuple[BudgetSummary, tuple[TrialOutcome, ...]]]]]:
+    compared = []
+    for strategy in strategies:
+        rows = []
+        for budget in budgets:
+            outcomes = LocalisationStudy(strategy=strategy, view=view, stored=stored).run(
+                learners, budget
+            )
+            rows.append((summarise(budget, outcomes), outcomes))
+        compared.append((strategy.name, rows))
+    return compared
 
 
 def _budget_record(

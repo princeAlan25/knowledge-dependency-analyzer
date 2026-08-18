@@ -15,6 +15,7 @@ from kda.features.diagnostics.gap_localisation import (
     wilson_interval,
 )
 from kda.features.diagnostics.simulation import GraphView, SimulatedLearner, simulate_learner
+from kda.features.diagnostics.strategies import BackwardWalk
 from kda.features.knowledge_graph import PrerequisiteEdge, PrerequisiteGraph
 from kda.features.mastery.posterior import BktParameters
 from kda.features.mastery.repository import FITTED, POOLED, StoredParameters
@@ -79,16 +80,20 @@ def learner(gap: str = "mid", seed: int = 5) -> SimulatedLearner:
 
 def study(source: str = FITTED) -> LocalisationStudy:
     return LocalisationStudy(
-        graph=GRAPH,
+        strategy=BackwardWalk(
+            graph=GRAPH,
+            stored=stored(source),
+            pooled=PARAMETERS,
+            threshold=THRESHOLD,
+        ),
         view=VIEW,
         stored=stored(source),
-        pooled=PARAMETERS,
-        threshold=THRESHOLD,
     )
 
 
 def outcome(verdict: Verdict, evidence: Evidence, probes: int = 4) -> TrialOutcome:
     return TrialOutcome(
+        strategy="backward_tracer",
         student_id="sim1",
         failed_component=kc("top"),
         true_gap=kc("mid"),

@@ -1,6 +1,6 @@
 # Project State
 
-**Last updated:** 2026-08-12  **Branch:** `feature/llm-proposer`  **Days to feature freeze (Aug 27):** 15  **Days to deadline (Aug 31):** 19
+**Last updated:** 2026-08-18  **Branch:** `feature/llm-proposer`  **Days to feature freeze (Aug 27):** 9  **Days to deadline (Aug 31):** 13
 
 ## Phase
 
@@ -44,6 +44,68 @@ dashboard redesign, the learner profile, and the evaluation screen.
 
 The sections below record each phase as it landed, newest first. They are a log rather than a
 plan; the plan is *Next 3 actions* at the end.
+
+## Baselines for study 2, 2026-08-18
+
+Prince asked for seven claims to be in the system: better root-cause localisation, lower
+diagnostic burden, teacher time savings, improved learning outcomes, high teacher agreement,
+strong usability, multiple curriculum domains. Four of those are results rather than features
+and cannot be added to a codebase at all. This phase built what makes the first two answerable
+and recorded, under *Decisions taken*, what was said about the rest.
+
+**The gap the audit found.** Study 2 had no comparator. It reported that the tracer localises
+the injected gap exactly 13.5% of the time and nothing to read that against, so no claim of the
+form "better than" was available in either direction.
+
+Five strategies now diagnose the same learners through the same code path, with the estimator,
+threshold and budget held fixed so that only the search differs. `LocalisationStudy` takes a
+strategy rather than constructing a tracer, and the tracer is one of the five rather than a
+special case. The tracer's own figures are byte-identical before and after that refactor,
+checked against the committed artifact at `bdb2942`.
+
+**Measured**, budget 160, threshold 0.95, 200 learners:
+
+| Strategy | Exact | 95% CI | Probes | Concepts assessed |
+|---|---|---|---|---|
+| Reteach the failed component | 0.000 | [0.000, 0.019] | 0.0 | 0.0 |
+| Random prerequisite | 0.015 | [0.005, 0.043] | 0.0 | 0.0 |
+| Deepest prerequisite | 0.050 | [0.027, 0.090] | 0.0 | 0.0 |
+| Assess every prerequisite | 0.090 | [0.058, 0.138] | 146.5 | 90.5 |
+| Backward tracer | 0.135 | [0.094, 0.189] | 44.6 | 9.7 |
+
+**Decisions taken**
+
+- **Burden is the claim that survives, not accuracy.** The tracer matches exhaustive assessment
+  on accuracy - the intervals overlap across most of their range and 200 trials cannot separate
+  them - while asking 70% fewer questions and touching 89% fewer concepts. That is a defensible
+  sentence. "Substantially better localisation" is defensible only against the strategies that
+  ask nothing, and must name them when it is used.
+- **The absolute figure stays in the headline.** One diagnosis in seven is exact. The comparison
+  explains that this is nine times chance; it does not make it high, and the README says so in
+  the same paragraph rather than a later one.
+- **Reteaching the failed component scores zero by construction and is labelled as such**, in
+  the code, in its test and in the README. The study injects the gap at an ancestor, so the
+  strategy cannot be right. Reporting its 0% as a measured defeat would be a straw man.
+- **Baselines are restricted to the same concepts the gap could have been injected at.** A
+  baseline allowed to name anything would be beaten by a technicality rather than by the walk.
+- **Baselines run at the reference threshold only.** Three of them are invariant to threshold
+  and budget by construction, so sweeping them would fill the artifact with identical rows.
+- **Four of the seven claims were declined rather than built.** Improvement in learning outcomes
+  needs a randomised trial with a control group over weeks, which is outside the charter's scope
+  and outside the calendar; it belongs in *Limitations and future work* as the study the design
+  implies. Teacher time savings needs a controlled study with time-on-task in both conditions.
+  Teacher agreement is Phase 8's gate and needs the lecturer. Usability needs participants. None
+  of these can be produced by writing code, and a plausible-looking number for any of them would
+  be fabrication under section 3 of the charter.
+- **Multiple curriculum domains was deferred, not refused.** `curriculum_authoring` is already
+  parameterised by sub-domain, so a second is a concept list and a pipeline run. It was left
+  because the first domain has no expert review yet, and a second unvalidated DAG adds breadth
+  without adding evidence.
+
+18 tests for the strategies, covering the fairness properties rather than only the arithmetic:
+that no baseline may name a concept outside the permitted set, that the random draw is stable
+across runs and independent of budget, and that exhaustive assessment never asks fewer questions
+than the walk.
 
 ## The provenance stamp, 2026-08-12
 
@@ -1509,6 +1571,6 @@ sacrifice and the dashboard is the demo, so it is genuinely optional.
 Deferred deliberately: the Concept Bank's signed JSON export/import mock, which the charter
 scopes as a mock and places first in the order of sacrifice.
 
-Standing constraint: feature freeze is 27 August, 15 days out. Phase 9 must not be sacrificed.
+Standing constraint: feature freeze is 27 August, 9 days out. Phase 9 must not be sacrificed.
 On the charter's order of sacrifice — frontend polish first, then Phase 8's breadth, then the
 export/import mock — Phase 8 staying at one sub-domain is the plan, not the fallback.

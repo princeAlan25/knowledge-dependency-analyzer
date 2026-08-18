@@ -21,12 +21,10 @@ from statistics import fmean, median
 
 import numpy as np
 
-from kda.domain import KnowledgeComponentId, Probability
-from kda.features.backward_tracing import BackwardTracer, Evidence, PrerequisiteSource
-from kda.features.diagnostics.probes import ReplayProbeSource
-from kda.features.diagnostics.session import DEFAULT_PROBES_PER_COMPONENT, ProbingMasteryProvider
+from kda.domain import KnowledgeComponentId
+from kda.features.backward_tracing import Evidence
 from kda.features.diagnostics.simulation import GraphView, SimulatedLearner
-from kda.features.mastery.posterior import BktParameters
+from kda.features.diagnostics.strategies import LocalisationStrategy
 from kda.features.mastery.repository import POOLED, StoredParameters
 
 # Geometric, and wide on purpose. A trace visits up to about 25 components, so at five probes
@@ -54,6 +52,7 @@ class Verdict(Enum):
 
 @dataclass(frozen=True, slots=True)
 class TrialOutcome:
+    strategy: str
     student_id: str
     failed_component: KnowledgeComponentId
     true_gap: KnowledgeComponentId
@@ -71,6 +70,7 @@ class TrialOutcome:
 
 @dataclass(frozen=True, slots=True)
 class BudgetSummary:
+    strategy: str
     budget: int
     trials: int
     exact: int
@@ -91,7 +91,7 @@ class BudgetSummary:
         fitted = _rate(self.fitted_exact, self.fitted_trials)
         pooled = _rate(self.pooled_exact, self.pooled_trials)
         return (
-            f"budget {self.budget:>3}  exact {self.exact_rate:.3f} "
+            f"{self.strategy:<20} budget {self.budget:>3}  exact {self.exact_rate:.3f} "
             f"[{self.exact_rate_low:.3f}, {self.exact_rate_high:.3f}]  "
             f"probes {self.mean_probes:5.1f}  visited {self.mean_visited:5.1f}  "
             f"fitted {fitted}  pooled {pooled}"
@@ -105,53 +105,40 @@ class LocalisationStudy:
     used a second notion of ancestry the study could disagree with its own simulation about
     which components the injected gap unseated, and the resulting accuracy would be measuring
     that disagreement.
+
+    The strategy is injected rather than hard-coded to the tracer, so a baseline is scored by
+    exactly the same code on exactly the same learners. Any difference between two strategies'
+    numbers is then a difference in how they searched, which is the only thing the comparison
+    is entitled to claim.
     """
 
     def __init__(
         self,
-        graph: PrerequisiteSource,
+        strategy: LocalisationStrategy,
         view: GraphView,
         stored: Mapping[KnowledgeComponentId, StoredParameters],
-        pooled: BktParameters,
-        threshold: Probability,
-        per_component: int = DEFAULT_PROBES_PER_COMPONENT,
     ) -> None:
-        self._graph = graph
+        self._strategy = strategy
         self._view = view
         self._stored = stored
-        self._pooled = pooled
-        self._threshold = threshold
-        self._per_component = per_component
 
     def run(self, learners: Sequence[SimulatedLearner], budget: int) -> tuple[TrialOutcome, ...]:
         return tuple(self.trial(learner, budget) for learner in learners)
 
     def trial(self, learner: SimulatedLearner, budget: int) -> TrialOutcome:
-        provider = ProbingMasteryProvider(
-            stored=self._stored,
-            pooled=self._pooled,
-            probes=ReplayProbeSource(learner.responses),
-            threshold=self._threshold,
-            student_id=learner.student_id,
-            budget=budget,
-            per_component=self._per_component,
-        )
-        result = BackwardTracer(
-            graph=self._graph,
-            mastery=provider,
-            threshold=self._threshold,
-        ).trace(learner.student_id, learner.failed_component)
+        diagnosis = self._strategy.diagnose(learner, budget)
 
         return TrialOutcome(
+            strategy=self._strategy.name,
             student_id=learner.student_id,
             failed_component=learner.failed_component,
             true_gap=learner.true_gap,
-            named_gap=result.gap,
-            verdict=classify(result.gap, learner.true_gap, self._view),
+            named_gap=diagnosis.named_gap,
+            verdict=classify(diagnosis.named_gap, learner.true_gap, self._view),
             gap_evidence=evidence_at(learner.true_gap, self._stored),
-            probes_served=provider.record.probes_served,
-            components_visited=result.visited,
-            budget_exhausted=provider.record.budget_exhausted,
+            probes_served=diagnosis.probes_served,
+            components_visited=diagnosis.components_assessed,
+            budget_exhausted=diagnosis.budget_exhausted,
         )
 
 
@@ -191,12 +178,20 @@ def summarise(budget: int, outcomes: Sequence[TrialOutcome]) -> BudgetSummary:
     if not outcomes:
         raise ValueError("a budget with no trials has nothing to summarise")
 
+    strategies = {outcome.strategy for outcome in outcomes}
+    if len(strategies) > 1:
+        raise ValueError(
+            f"cannot summarise {sorted(strategies)} together: pooling two search strategies "
+            "into one rate would report a figure no strategy achieved"
+        )
+
     exact = sum(1 for outcome in outcomes if outcome.exact)
     low, high = wilson_interval(exact, len(outcomes))
     fitted = [o for o in outcomes if o.gap_evidence is Evidence.FITTED]
     pooled = [o for o in outcomes if o.gap_evidence is not Evidence.FITTED]
 
     return BudgetSummary(
+        strategy=outcomes[0].strategy,
         budget=budget,
         trials=len(outcomes),
         exact=exact,
